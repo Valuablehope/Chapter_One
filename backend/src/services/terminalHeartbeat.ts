@@ -1,8 +1,7 @@
 import os from 'os';
 import { pool } from '../config/database';
 import { logger } from '../utils/logger';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { version: APP_VERSION } = require('../../package.json');
+import { APP_VERSION } from '../utils/appVersion';
 
 const HEARTBEAT_INTERVAL_MS = 20_000;
 

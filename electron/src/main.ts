@@ -287,6 +287,7 @@ function buildBackendEnv(envPath: string | null): NodeJS.ProcessEnv {
     API_PORT: '3001',
     ELECTRON_IS_DEV: 'false',
     ELECTRON_RUN_AS_NODE: '1',
+    CHAPTER_ONE_APP_VERSION: app.getVersion(),
     RESOURCES_PATH: resourcesPath,
     NODE_PATH: nodeModulesPath,
     PATH: `${nodeModulesPath}/.bin${path.delimiter}${process.env.PATH || ''}`,

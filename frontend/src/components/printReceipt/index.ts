@@ -13,3 +13,5 @@ export { ModernReceiptTotals } from './ModernReceiptTotals';
 export { ModernReceiptFooter } from './ModernReceiptFooter';
 export { ModernReceiptPayments } from './ModernReceiptPayments';
 export { ModernReceiptQr } from './ModernReceiptQr';
+export { ReceiptCardDetails } from './ReceiptCardDetails';
+export { ReceiptTaxInvoiceTitle } from './ReceiptTaxInvoiceTitle';

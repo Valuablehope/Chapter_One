@@ -125,9 +125,20 @@ export interface UpdateSaleData {
   }[];
 }
 
+/** What the receipt shows about a card terminal payment. Never card numbers. */
+export interface SaleCardDetails {
+  txn_type: 'P' | 'R';
+  amount_cents: number;
+  card_type: string | null;
+  auth_code: string | null;
+  /** The bank's reference (REF), or our own when the bank gave none */
+  reference: string;
+}
+
 export interface SaleWithDetails extends Sale {
   items: SaleItem[];
   payments: SalePayment[];
+  card_payments?: SaleCardDetails[];
   customer?: {
     customer_id: string;
     full_name?: string;
@@ -1510,7 +1521,24 @@ export class SaleModel extends BaseModel {
             WHERE sp.sale_id = s.sale_id
           ),
           '[]'::json
-        ) as payments
+        ) as payments,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'txn_type', et.txn_type,
+                'amount_cents', et.approved_cents,
+                'card_type', NULLIF(TRIM(et.card_type), ''),
+                'auth_code', NULLIF(TRIM(et.auth_code), ''),
+                'reference', COALESCE(NULLIF(TRIM(et.host_ref), ''), et.txn_ref)
+              )
+              ORDER BY et.created_at
+            )
+            FROM eftpos_transactions et
+            WHERE et.sale_id = s.sale_id AND et.status = 'approved'
+          ),
+          '[]'::json
+        ) as card_payments
       FROM sales s
       LEFT JOIN customers c ON c.customer_id = s.customer_id${restaurantJoin}
       WHERE s.sale_id = $1

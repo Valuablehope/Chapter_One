@@ -13,18 +13,11 @@ so no requirement is officially passed yet.**
 | Works from the till screen | 12 (4.1.1 still needs a real power cut) |
 | Passed on Linkly's test software | 0 |
 
-**The code isn't committed.** All Linkly work is uncommitted changes on the `main` branch of `Chapter_One`.
+**The code is on the local branch `linkly-card-payments`.** It isn't pushed or merged into `main`.
 
 ### What's left, in order
 
-**We can do now, without Linkly**
-1. Commit the work on its own branch.
-2. Send Linkly one POS name and version: it gets 4.0.8 today, but the app is 4.1.0.
-3. Add the card details and bank reference (REF) to the sales receipt.
-4. Check the reports and day closure with split payments and card refunds. The code was read, but the screens weren't opened.
-5. Check AUD, GST and receipt wording for the client.
-6. Translate the new payment screens (English only today).
-7. Give the restaurant screen a way to refund a card. Today that needs the retail screen.
+Everything we could do without Linkly is done (items 1 to 7: branch, app version, receipt, reports, GST, Arabic, restaurant refund).
 
 **Needs Linkly's software or real equipment**
 
@@ -47,6 +40,24 @@ so no requirement is officially passed yet.**
   ([RBA](https://www.rba.gov.au/payments-and-infrastructure/review-of-retail-payments-regulation/2026-03/conclusions-paper/faqs/index.html)).
 - **Leave "Ask for a tip on the terminal" off.** A tip is saved with the card payment, but it isn't added to the sale,
   the receipt or the drawer totals yet. The same is true of a surcharge added by the terminal.
+
+### Setting up an Australian shop
+
+In Admin > Stores, set all of these:
+
+- Currency `AUD`, and the right timezone, for example `Australia/Sydney`. A shop that never set it may print Beirut time.
+- Tax on (prices include tax), rate 10. Give GST-free products a tax rate of 0.
+- The shop's name, address and ABN in the receipt header. A header replaces the default name and address.
+- LBP prices off.
+
+The receipt then shows "Total includes GST", marks the items with GST when only some have it, and is titled **Tax invoice**.
+Without the letters "ABN" and a number after them, the title is left out, because an Australian tax invoice must show the ABN
+([ATO](https://www.ato.gov.au/businesses-and-organisations/gst-excise-and-indirect-taxes/gst/tax-invoices)).
+
+**For the client's accountant to check:**
+
+- The POS doesn't work out GST on a service fee or a delivery fee. Those receipts say "GST included in item prices" and aren't titled Tax invoice.
+- The restaurant screen uses the shop's tax rate for every item. It ignores a product's own rate.
 
 ### Where the code is
 
@@ -159,7 +170,7 @@ Done when: approved, declined and timed-out sales leave sale and payment in agre
 ### Stage 4: Receipts and signature
 - [x] Print terminal receipts on the POS printer
 - [x] Signature copy with Yes/No confirmation
-- [ ] Card section on the sales receipt, with REF
+- [x] Card section on the sales receipt, with REF
 - [x] Reprint from sale history
 
 ### Stage 5: Recovery
@@ -177,11 +188,11 @@ Done when: approved, declined and timed-out sales leave sale and payment in agre
 - [ ] Cash out
 - [ ] Tipping: the backend records a tip, but it isn't on the sale, receipt or drawer totals
 - [ ] Surcharging: same as tipping. On hold since the 1 October 2026 rule change
-- [ ] Reports and day closure
+- [x] Reports and day closure, with split payments and card refunds
 
 ### Stage 8: Accreditation
-- [ ] One POS name and version everywhere
-- [ ] AUD, GST and receipt wording for the client
+- [x] One POS version everywhere: the installed app's version (`backend/src/utils/appVersion.ts`)
+- [x] AUD, GST and receipt wording (the client's accountant still has to agree)
 - [ ] Full run on Linkly's test software, with evidence per row
 - [ ] Workbook completed from real results and submitted
 
@@ -211,7 +222,7 @@ B="/c/Program Files/PostgreSQL/18/bin"; D="$(cygpath -m "$(mktemp -d)")"
 "$B/createdb" -h 127.0.0.1 -p 5499 -U tester linkly_test
 export DATABASE_URL=postgres://tester:x@127.0.0.1:5499/linkly_test
 npm run migrate
-LINKLY_TEST_DATABASE_URL=$DATABASE_URL npm test    # expect 47 passed, 0 skipped
+LINKLY_TEST_DATABASE_URL=$DATABASE_URL npm test    # expect 50 passed, 0 skipped
 "$B/pg_ctl" -D "$D/pg" -m fast stop; rm -rf "$D"; unset DATABASE_URL
 ```
 
@@ -232,16 +243,18 @@ Admin > Tools Desk > Linkly Card Payments. Choose what the next payment does by 
   A manager or admin can give the card payments back instead.
 - A return can go back to several cards, with the rest in cash.
 - Refund: mark the items as returned, choose Card, and find the original receipt. Managers and admins only.
+- Restaurant refund: **Refund** at the top of the tables screen, then the receipt number and the items. The service fee
+  on those items goes back too. The delivery fee doesn't. Managers and admins only.
 - A sale paid on the terminal can't be edited, cancelled or deleted. Refund it instead.
 
 ## Before release
 
 - Real tests still needed: a printer, the installed desktop app, and cutting the power during a payment (4.1.1 so far only by stopping the backend).
-- Restaurants have no return button on their screen, so card refunds need the retail POS screen.
-- The new payment messages are in English only; the admin switch also has Arabic.
+- A restaurant order paid without the card terminal can't be refunded from the restaurant screen.
+- The payment screens are in English and Arabic. Error messages from the backend, and the terminal's own messages and receipts, stay in English. An Arabic speaker should read the texts once.
 - Shops with more than one till must pair each one (`TERMINAL_ID`); unpaired tills share one terminal record and its settings.
 - The store currency must be AUD or NZD, or card payments are refused.
-- The version sent to Linkly comes from `backend/package.json` (4.0.8), not the app version (4.1.0). Fixed in stage 8.
+- The version sent to Linkly is the installed app's (4.1.0 today). Accreditation is for one version, so agree with Linkly what happens after an update.
 
 ## Build log
 
@@ -251,3 +264,4 @@ Admin > Tools Desk > Linkly Card Payments. Choose what the next payment does by 
 | 26 Dec 2026 | Admin switch, card checkout for retail and restaurant, receipts, recovery notice, refunds. | 41 automated tests, and each result above tried in the browser with our simulator. Not run with Linkly, a real printer or the desktop app. |
 | 27 Dec 2026 | Split and partial payments and refunds, for retail and restaurant. | 47 automated tests, and splits, a part approval, a lost answer, a reload halfway and a split return tried in the browser with our simulator. Not run with Linkly, a real printer or the desktop app. |
 | 27 Dec 2026 | Documents only: added where we stand, decisions and test steps. | All 47 automated tests run again on a fresh temporary database. |
+| 27 Dec 2026 | App version, card details and GST on receipts, day closure currency, Arabic, restaurant card refunds. | 50 automated tests. Tried in the browser with our simulator: a split sale, receipts, restaurant refunds (declined, part, rest, connection lost), day closure, the payment report and the Arabic screens. Not run with Linkly, a real printer or the desktop app. |

@@ -475,6 +475,65 @@ test('split: a return goes back to both cards, or the rest in cash', { skip }, a
   assert.deepEqual((await model.findForSale({ receiptNo: (await sales())[0].receipt_no, storeId: first.store_id })).map((p) => p.refundable_cents), [0, 400]);
 });
 
+test('the receipt gets the bank reference of every card, and no card number', { skip }, async () => {
+  const uid = randomUUID();
+  await payPart(uid, 400, true);
+  await payPart(uid, 600);
+  const { SaleModel } = await import('../../src/models/SaleModel');
+  const saved = await SaleModel.findById((await sales())[0].sale_id);
+  assert.deepEqual(saved!.card_payments, [400, 600].map((amount_cents) => (
+    { txn_type: 'P', amount_cents, card_type: 'VISA', auth_code: '123456', reference: '12345' })));
+  assert.ok(!JSON.stringify(saved).includes(FAKE_CARD));
+  const { version } = await import('../../../package.json');
+  assert.ok(sim.payments[0].includes(`VER${String(version.length).padStart(3, '0')}${version}`), 'Linkly gets the app version');
+});
+
+test('reports and day closure add up with split payments and card refunds', { skip }, async () => {
+  const { DayClosureModel } = await import('../../src/models/DayClosureModel');
+  const { ReportModel } = await import('../../src/models/ReportModel');
+  // 10.00 as 4.00 card + 6.00 cash, then 10.00 on one card, then 5.00 back as 3.00 card + 2.00 cash
+  const split = randomUUID();
+  await payPart(split, 400, true);
+  await service.finishCart({ saleUid: split, method: 'cash', amountCents: 600 }, operator);
+  const card = await payPart(randomUUID(), 1000, true);
+  const back = randomUUID();
+  const refund = await service.startRefund({ clientRequestId: randomUUID(), originalTxnId: card.eftpos_txn_id, amountCents: 300,
+    saleTotalCents: 500, saleUid: back, sale: saleOf(500, true) }, operator);
+  await settled(refund.eftpos_txn_id, 'approved');
+  await pause();
+  await service.finishCart({ saleUid: back, method: 'cash', amountCents: 200 }, operator);
+
+  const storeId = (await sales())[0].store_id;
+  const day = await DayClosureModel.preview(storeId);
+  assert.deepEqual(
+    [day.total_transactions, day.total_sales, day.card_total, day.gross_cash, day.cash_refunds_out, day.cash_expected, day.currency_code],
+    [3, 15, 11, 6, 2, 4, 'AUD']);
+  const methods = await ReportModel.getPaymentMethodReport({ store_id: storeId });
+  assert.deepEqual(Object.fromEntries(methods.map((m) => [m.method, Number(m.total_amount)])), { card: 11, cash: 6, other: -2 });
+  const closed = await DayClosureModel.close(storeId, operator.userId, 4, null);
+  assert.deepEqual([Number(closed.card_total), Number(closed.cash_expected), Number(closed.cash_difference)], [11, 4, 0]);
+  assert.equal((await DayClosureModel.preview(storeId)).total_transactions, 0);
+  await db.query('UPDATE sales SET day_closure_id = NULL');
+  await db.query('DELETE FROM day_closures WHERE store_id = $1', [storeId]);
+});
+
+test('restaurant: items and their service fee go back to the card', { skip }, async () => {
+  const context = { order_type: 'dine_in' as const, table_number: 2, guest_count: 2, seated_at: new Date().toISOString(), checkout_at: new Date().toISOString(),
+    service_fee_enabled: true, service_fee_rate: 10, service_fee_amount: 0, subtotal_before_service: 0 };
+  const meal = (qty: number, isReturn: boolean) => ({
+    items: [{ product_id: productId, qty, unit_price: 5, is_return: isReturn }], payments: [], restaurant_context: context });
+  const paid = await service.startPurchase({ ...purchase(1100), sale: meal(2, false) }, operator);
+  await settled(paid.eftpos_txn_id, 'approved');
+  await pause();
+  const back = await service.startRefund({ clientRequestId: randomUUID(), originalTxnId: paid.eftpos_txn_id, amountCents: 550,
+    saleTotalCents: 550, saleUid: randomUUID(), sale: meal(1, true) }, operator);
+  await settled(back.eftpos_txn_id, 'approved');
+  await pause();
+  const [sold, returned] = await sales();
+  assert.deepEqual([Number(sold.grand_total), Number(returned.grand_total)], [11, -5.5]);
+  assert.deepEqual(await model.findReturnedItems(sold.sale_id), [{ product_id: productId, unit_price: 5, qty: 1 }]);
+});
+
 test('endpoints: login, roles and input are checked', { skip }, async () => {
   const express = (await import('express')).default;
   const { generateToken } = await import('../../src/utils/jwt');
@@ -542,6 +601,8 @@ test('endpoints: login, roles and input are checked', { skip }, async () => {
     assert.equal((await call('cashier', 'POST', '/refunds', refund)).status, 403);
     assert.equal((await call('cashier', 'POST', `/payments/${id}/resolve`, { outcome: 'declined', note: 'no reason' })).status, 403);
     assert.equal((await call('manager', 'POST', `/payments/${id}/resolve`, { outcome: 'declined', note: 'no reason' })).status, 409);
+    assert.equal((await call('cashier', 'GET', `/returned/${view.sale.sale_id}`)).status, 403);
+    assert.deepEqual((await call('manager', 'GET', `/returned/${view.sale.sale_id}`)).body.data, []);
     const refunded = await call('manager', 'POST', '/refunds', refund);
     assert.equal(refunded.status, 202);
     await settled(refunded.body.data.eftpos_txn_id, 'approved');

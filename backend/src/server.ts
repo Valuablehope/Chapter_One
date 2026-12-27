@@ -41,6 +41,7 @@ import { fixStockBalancesOnStartup } from './utils/autoFixStock';
 import { getUploadsRoot, migrateLegacyUploads } from './utils/uploadsPath';
 
 // Load environment variables from root directory
+import { APP_VERSION } from './utils/appVersion';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -155,7 +156,7 @@ app.head('/', (req: Request, res: Response) => {
 app.get('/', (req: Request, res: Response) => {
   res.json({
     message: 'Chapter One POS API v4.0',
-    version: '4.0.0',
+    version: APP_VERSION,
     status: 'running',
     endpoints: {
       health: '/health',

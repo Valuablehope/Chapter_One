@@ -2,6 +2,7 @@ import { StoreSettings } from '../services/storeService';
 import { Customer } from '../services/customerService';
 import { CartItem } from '../services/saleService';
 import { useTranslation } from '../i18n/I18nContext';
+import { formatMoney, storeLocale, usesGst } from '../utils/money';
 import {
   MinimalReceiptHeader,
   MinimalReceiptMeta,
@@ -17,6 +18,8 @@ import {
   ModernReceiptFooter,
   ModernReceiptPayments,
   ModernReceiptQr,
+  ReceiptCardDetails,
+  ReceiptTaxInvoiceTitle,
   formatLbpGrand,
   formatLbpPlain,
 } from './printReceipt';
@@ -31,20 +34,12 @@ interface ReceiptProps {
 export default function Receipt({ settings, sale, customer, items }: ReceiptProps) {
   const { t } = useTranslation();
 
-  const formatCurrency = (amount: number) => {
-    const currency = settings?.currency_code || 'USD';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount);
-  };
+  const formatCurrency = (amount: number) => formatMoney(amount, settings?.currency_code);
 
   const formatDate = (dateString: string) => {
     const timezone = settings?.timezone || 'UTC';
     try {
-      return new Intl.DateTimeFormat('en-US', {
+      return new Intl.DateTimeFormat(storeLocale(settings?.currency_code), {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: timezone,
@@ -76,11 +71,11 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
   // Same heuristic for the restaurant service fee: older restaurant sales stored the fee
   // only in restaurant_sale_context, so their grand_total excludes it.
   const baseTotal = wasSavedWithDelivery ? merchTotal + deliveryCharge : merchTotal;
-  const wasSavedWithServiceFee = serviceFeeAmount > 0 &&
+  const wasSavedWithServiceFee = serviceFeeAmount !== 0 &&
     Math.abs(drawerTotal - (baseTotal + serviceFeeAmount)) < Math.abs(drawerTotal - baseTotal);
 
   const invoiceTotal = (wasSavedWithDelivery ? drawerTotal : (drawerTotal + deliveryCharge)) +
-    (serviceFeeAmount > 0 && !wasSavedWithServiceFee ? serviceFeeAmount : 0);
+    (serviceFeeAmount !== 0 && !wasSavedWithServiceFee ? serviceFeeAmount : 0);
 
   // Prefer the exact LBP total snapshotted at checkout over re-deriving it from
   // invoiceTotal (which would drift if the exchange rate has changed since, or if
@@ -91,11 +86,15 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
       ? Number(sale.grand_total_lbp)
       : formatLbpGrand(invoiceTotal, settings?.lbp_exchange_rate, settings?.round_lbp_to_1000);
 
+  // When only some items have GST (fresh food often has none), the receipt marks the ones that do
+  const withGst = (item: CartItem) => usesGst(settings) && !!settings?.tax_inclusive && Number(item.tax_rate) > 0;
+  const someWithoutGst = items.some(withGst) && !items.every(withGst);
+
   const lineRows = items.map((item) => {
     const isReturn = !!(item as any).is_return;
     const absTotal = Math.abs(Number(item.line_total));
     return {
-      description: item.product?.name || (item as any).product_name || '—',
+      description: `${item.product?.name || (item as any).product_name || '—'}${someWithoutGst && withGst(item) ? ' *' : ''}`,
       qty: isReturn ? `-${Number(item.qty)}` : Number(item.qty).toString(),
       price: formatCurrency(Number(item.unit_price)),
       total: isReturn ? `-${formatCurrency(absTotal)}` : formatCurrency(absTotal),
@@ -118,13 +117,13 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
     });
     if (Number(sale.tax_total) > 0) {
       totalRows.push({
-        label: t('receipt.tax'),
+        label: t(usesGst(settings) ? 'receipt.gst' : 'receipt.tax'),
         value: formatCurrency(Number(sale.tax_total)),
       });
     }
   }
 
-  if (serviceFeeAmount > 0) {
+  if (serviceFeeAmount !== 0) {
     totalRows.push({
       label: t('receipt.service_fee', { rate: serviceFeeRate }),
       value: formatCurrency(serviceFeeAmount),
@@ -154,6 +153,15 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
     value: formatCurrency(invoiceTotal),
     emphasis: 'strong',
   });
+
+  // Prices include GST, so the total has to say how much of it is GST.
+  // A discount lowers the GST by the same share.
+  const gstIncluded = usesGst(settings) && settings?.tax_inclusive
+    ? Math.round(taxTotal * (1 - Number(sale.discount_rate || 0) / 100) * 100) / 100
+    : 0;
+  if (gstIncluded !== 0) {
+    totalRows.push({ label: t(serviceFeeAmount !== 0 || deliveryCharge > 0 ? 'receipt.gst_items' : someWithoutGst ? 'receipt.gst_included_marked' : 'receipt.gst_included'), value: formatCurrency(gstIncluded) });
+  }
 
   if (lbp != null) {
     totalRows.push({
@@ -224,6 +232,7 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
         {isModern ? (
           <>
             <ModernReceiptHeader settings={settings} />
+            <ReceiptTaxInvoiceTitle settings={settings} gst={gstIncluded} extraCharges={serviceFeeAmount + deliveryCharge} />
             <ModernReceiptMeta rows={metaRows} />
             <ModernReceiptLineTable rows={lineRows} />
             <ModernReceiptTotals rows={totalRows} itemCount={lineRows.length} />
@@ -234,12 +243,14 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
                 formatCurrency={formatCurrency}
               />
             )}
+            <ReceiptCardDetails cards={sale.card_payments} formatCurrency={formatCurrency} />
             <ModernReceiptQr imageUrl={settings?.receipt_qr_payment_link} />
             <ModernReceiptFooter settings={settings} variant={isRestaurantSale ? 'restaurant' : 'sale'} />
           </>
         ) : (
           <>
             <MinimalReceiptHeader settings={settings} />
+            <ReceiptTaxInvoiceTitle settings={settings} gst={gstIncluded} extraCharges={serviceFeeAmount + deliveryCharge} />
             <MinimalReceiptMeta rows={metaRows} />
             <MinimalReceiptLineTable rows={lineRows} />
             <MinimalReceiptTotals rows={totalRows} />
@@ -250,6 +261,7 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
                 formatCurrency={formatCurrency}
               />
             )}
+            <ReceiptCardDetails cards={sale.card_payments} formatCurrency={formatCurrency} />
             <MinimalReceiptFooter settings={settings} variant={isRestaurantSale ? 'restaurant' : 'sale'} />
           </>
         )}

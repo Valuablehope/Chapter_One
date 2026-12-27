@@ -11,6 +11,7 @@ import {
 import { saleService, Sale } from '../services/saleService';
 import { StoreSettings } from '../services/storeService';
 import Receipt from './Receipt';
+import { formatMoney } from '../utils/money';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import toast from 'react-hot-toast';
@@ -49,13 +50,7 @@ export default function ReceiptHistoryPanel({ isOpen, onClose, storeSettings, re
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const formatCurrency = useCallback(
-    (n: number) =>
-      new Intl.NumberFormat('en-US', {
-        style: 'currency',
-        currency: storeSettings?.currency_code ?? 'USD',
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(n),
+    (n: number) => formatMoney(n, storeSettings?.currency_code),
     [storeSettings?.currency_code],
   );
 

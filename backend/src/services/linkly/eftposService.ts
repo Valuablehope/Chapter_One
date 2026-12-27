@@ -2,6 +2,7 @@ import { CustomError } from '../../middleware/errorHandler';
 import { EftposConfig, EftposModel, EftposTransaction, OPEN_STATUSES } from '../../models/EftposModel';
 import { CreateSaleData, SaleModel, SaleWithDetails } from '../../models/SaleModel';
 import { StoreSettingsModel } from '../../models/StoreSettingsModel';
+import { APP_VERSION } from '../../utils/appVersion';
 import { logger } from '../../utils/logger';
 import { scheduleSnapshotPush } from '../dashboardSnapshotService';
 import { LinklyClientOptions, LinklyExchange, LinklyHandlers, LinklyNotSentError } from './client';
@@ -19,8 +20,6 @@ import {
   StatusResult,
   TerminalDisplay,
 } from './protocol';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { version: POS_VERSION } = require('../../../package.json');
 
 // Name and version must match the ones given to Linkly for accreditation.
 const POS_NAME = 'Chapter One POS';
@@ -97,7 +96,7 @@ function padFor(txn: EftposTransaction, operator: Operator): PadTags {
     AMT: String(txn.sale_total_cents),
     UID: txn.sale_uid,
     NME: POS_NAME,
-    VER: POS_VERSION,
+    VER: APP_VERSION,
     VND: POS_VENDOR_ID,
     PCM: POS_CAPABILITIES,
   };

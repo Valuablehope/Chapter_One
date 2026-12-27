@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../utils/appVersion';
 import { Router, Request, Response } from 'express';
 
 const router = Router();
@@ -6,7 +7,7 @@ const router = Router();
 router.get('/', (req: Request, res: Response) => {
   res.json({
     message: 'Chapter One POS API v4.0',
-    version: '4.0.0',
+    version: APP_VERSION,
     endpoints: {
       health: '/health',
       api: '/api',

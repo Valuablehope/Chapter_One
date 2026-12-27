@@ -12,6 +12,7 @@ import {
   getAttention,
   getConfig,
   getPayment,
+  getReturned,
   pressKey,
   recover,
   resolve,
@@ -91,6 +92,7 @@ router.get(
   validateRequest,
   findForSale
 );
+router.get('/returned/:id', authorize('manager', 'admin'), [id], validateRequest, getReturned);
 router.get('/for-cart/:saleUid', [param('saleUid').isUUID()], validateRequest, findForCart);
 router.post(
   '/for-cart/:saleUid/finish',

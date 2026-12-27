@@ -971,9 +971,9 @@ export default function Sales() {
     setReceiptCartItems(sale.items as unknown as CartItem[]);
     setReceiptCustomer(selectedCustomer);
     if (toCents(Number(sale.grand_total)) !== toCents(grandTotal)) {
-      toast.error(`The cart changed after the card was charged. Receipt ${sale.receipt_no} has what was paid for.`, { duration: 10_000 });
+      toast.error(t('eftpos.changed_after_charge', { receipt: sale.receipt_no }), { duration: 10_000 });
     } else {
-      toast.success(Number(sale.grand_total) < 0 ? 'Card refund completed' : 'Card payment approved');
+      toast.success(t(Number(sale.grand_total) < 0 ? 'eftpos.refund_done' : 'eftpos.payment_done'));
     }
     setCart([]);
     setSelectedCustomer(null);
@@ -1038,7 +1038,7 @@ export default function Sales() {
     // Refund method: grandTotal is negative (money back to customer) — no tender needed
     const viaTerminal = eftposOn && paymentMethod === 'card';
     if (viaTerminal && grandTotal < 0 && !refundOriginal) {
-      toast.error('Find the original receipt first');
+      toast.error(t('eftpos.find_original'));
       return;
     }
     if (paymentMethod !== 'other' && !viaTerminal) {
@@ -1102,7 +1102,7 @@ export default function Sales() {
       };
 
       if (viaTerminal) {
-        if (!activeSale) throw new Error('This sale is not ready yet. Try again.');
+        if (!activeSale) throw new Error(t('eftpos.sale_not_ready'));
         const cardSale = { ...saleData, payments: undefined };
         const cents = toCents(Math.abs(grandTotal));
         if (split) {
@@ -1117,7 +1117,7 @@ export default function Sales() {
           setShowPaymentModal(false);
           setCardCheckout({ saleUid: activeSale.id, paymentId: payment.eftpos_txn_id });
         } catch (error) {
-          toast.error(errorMessage(error, 'The card payment could not be started'));
+          toast.error(errorMessage(error, t('eftpos.start_failed')));
           // The answer may have been lost after the payment began
           await resumeCardPayment();
         }
@@ -2403,8 +2403,8 @@ export default function Sales() {
               leftIcon={getPaymentIcon(paymentMethod)}
             >
               {processing ? 'Processing...'
-                : eftposOn && paymentMethod === 'card' ? (grandTotal >= 0 ? 'Pay by card'
-                    : refundOriginal ? `Refund ${fromCents(Math.min(toCents(-grandTotal), refundOriginal.refundable_cents))} to card` : 'Refund to card')
+                : eftposOn && paymentMethod === 'card' ? (grandTotal >= 0 ? t('eftpos.pay_by_card')
+                    : refundOriginal ? t('eftpos.refund_to_card_amount', { amount: fromCents(Math.min(toCents(-grandTotal), refundOriginal.refundable_cents)) }) : t('eftpos.refund_to_card'))
                 : paymentMethod === 'other' ? 'Process Refund' : 'Complete Sale'}
             </Button>
           </div>
@@ -2464,9 +2464,9 @@ export default function Sales() {
             <RefundPicker amountCents={toCents(-grandTotal)} selected={refundOriginal} onSelect={setRefundOriginal} />
           ) : (
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm text-gray-600">The customer pays on the card terminal.</p>
+              <p className="text-sm text-gray-600">{t('eftpos.customer_pays')}</p>
               {user?.role !== 'self_checkout' && (
-                <Button size="sm" variant="outline" disabled={processing} onClick={() => processPayment(true)}>Split payment</Button>
+                <Button size="sm" variant="outline" disabled={processing} onClick={() => processPayment(true)}>{t('eftpos.split')}</Button>
               )}
             </div>
           ))}

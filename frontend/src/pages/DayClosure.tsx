@@ -21,6 +21,7 @@ import {
   DayClosureRecord,
 } from '../services/dayClosureService';
 import { logger } from '../utils/logger';
+import { formatMoney, storeLocale } from '../utils/money';
 import { restoreInputFocus } from '../utils/nativeDialogFocusFix';
 import { useTranslation } from '../i18n/I18nContext';
 
@@ -94,11 +95,8 @@ export default function DayClosure() {
 
   const formatCurrency = useCallback(
     (amount: number) =>
-      new Intl.NumberFormat(language === 'ar' ? 'ar-EG' : 'en-US', {
-        style: 'currency',
-        currency: 'USD',
-      }).format(amount),
-    [language]
+      formatMoney(amount, preview?.currency_code, language),
+    [language, preview?.currency_code]
   );
 
   const loadPreview = useCallback(async () => {
@@ -168,7 +166,7 @@ export default function DayClosure() {
       const rows = [
         { label: t('day_closure.store'), value: storeLabel },
         { label: t('day_closure.z_number'), value: String(closure.z_number) },
-        { label: t('day_closure.closed_at'), value: new Date(closure.closed_at).toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US') },
+        { label: t('day_closure.closed_at'), value: new Date(closure.closed_at).toLocaleString(storeLocale(preview?.currency_code, language)) },
         { label: t('day_closure.total_sales'), value: formatCurrency(closure.total_sales) },
         { label: t('day_closure.transactions'), value: String(closure.total_transactions) },
         { label: t('day_closure.card'), value: formatCurrency(closure.card_total) },
@@ -198,7 +196,7 @@ export default function DayClosure() {
       }
       openPrintWindow(`${t('day_closure.title')} — Z-${closure.z_number}`, rows, language);
     },
-    [formatCurrency, language, t]
+    [formatCurrency, language, preview?.currency_code, t]
   );
 
   const submitClose = async () => {
@@ -256,7 +254,7 @@ export default function DayClosure() {
             <div className="flex justify-between gap-4">
               <dt className="text-gray-600">{t('day_closure.closed_at')}</dt>
               <dd className="font-medium tabular-nums">
-                {new Date(result.closed_at).toLocaleString(language === 'ar' ? 'ar-EG' : 'en-US')}
+                {new Date(result.closed_at).toLocaleString(storeLocale(preview?.currency_code, language))}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
@@ -368,7 +366,7 @@ export default function DayClosure() {
                       ? t('day_closure.opening_float_carried', {
                           z: preview.previous_z_number,
                           date: preview.previous_closed_at
-                            ? new Date(preview.previous_closed_at).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-US')
+                            ? new Date(preview.previous_closed_at).toLocaleDateString(storeLocale(preview?.currency_code, language))
                             : '',
                         })
                       : t('day_closure.opening_float_none')}

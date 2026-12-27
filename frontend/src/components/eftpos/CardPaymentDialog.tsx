@@ -16,10 +16,10 @@ import {
   errorMessage,
   fromCents,
   newId,
-  TerminalKey,
 } from '../../services/eftposService';
 import { printCardReceipt } from '../../utils/printCardReceipt';
 import { useAuthStore } from '../../store/authStore';
+import { useTranslation } from '../../i18n/I18nContext';
 
 interface Props {
   paymentId: string;
@@ -30,13 +30,12 @@ interface Props {
   onClose: () => void;
 }
 
-const KEY_LABELS: Record<TerminalKey, string> = { cancel: 'Cancel', yes: 'Yes', no: 'No', auth: 'Send' };
-
 /**
  * Follows one card payment to its end. The backend runs the payment and saves
  * the sale, so closing or reloading this window never loses either.
  */
 export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onClose }: Props) {
+  const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const isManager = role === 'manager' || role === 'admin';
   const [id, setId] = useState(paymentId);
@@ -106,7 +105,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
       await action();
       setPayment(await eftposService.getPayment(id));
     } catch (error) {
-      toast.error(errorMessage(error, 'That did not work. Try again.'));
+      toast.error(errorMessage(error, t('eftpos.try_again')));
     } finally {
       setBusy(false);
     }
@@ -124,7 +123,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
   const close = () => { if (!inProgress || (offline && !payment?.running)) onClose(); };
 
   return (
-    <Modal isOpen onClose={close} title={isRefund ? 'Card refund' : 'Card payment'} size="md" showCloseButton={!inProgress}>
+    <Modal isOpen onClose={close} title={t(isRefund ? 'eftpos.payment_R' : 'eftpos.payment_P')} size="md" showCloseButton={!inProgress}>
       <div className="space-y-4" data-testid="card-payment">
         {txn && (
           <p className="text-center text-3xl font-bold tabular-nums text-gray-900">
@@ -134,7 +133,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
 
         {offline && (
           <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-            Can’t reach the POS service. Don’t charge the customer again. Trying again…
+            {t('eftpos.offline')}
           </p>
         )}
 
@@ -143,7 +142,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
             <div className="min-h-[88px] rounded-xl bg-gray-900 px-4 py-5 text-center font-mono text-lg text-white" aria-live="polite">
               {display?.lines.some((l) => l.trim())
                 ? display.lines.map((line, i) => <div key={i}>{line}</div>)
-                : <span className="inline-flex items-center gap-2"><CreditCardIcon className="h-5 w-5" /> Follow the card terminal</span>}
+                : <span className="inline-flex items-center gap-2"><CreditCardIcon className="h-5 w-5" /> {t('eftpos.follow_terminal')}</span>}
             </div>
             {display?.keys.includes('auth') && (
               <input
@@ -151,7 +150,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
                 onChange={(e) => setEntry(e.target.value)}
                 maxLength={60}
                 autoFocus
-                aria-label="Value asked for by the terminal"
+                aria-label={t('eftpos.terminal_value')}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm"
               />
             )}
@@ -163,7 +162,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
                   disabled={busy}
                   onClick={() => run(async () => { await eftposService.pressKey(id, key, key === 'auth' ? entry : undefined); setEntry(''); })}
                 >
-                  {key === 'cancel' && display.cancelIsOk ? 'OK' : KEY_LABELS[key]}
+                  {t(`eftpos.key_${key === 'cancel' && display.cancelIsOk ? 'ok' : key}`)}
                 </Button>
               ))}
             </div>
@@ -174,18 +173,18 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
           <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-800">
             <CheckCircleIcon className="h-6 w-6 flex-shrink-0" />
             <div>
-              <p className="font-bold">Approved</p>
-              {!refundWithoutSale && !txn?.sale_error && <p className="text-sm">Saving the sale…</p>}
+              <p className="font-bold">{t('eftpos.approved')}</p>
+              {!refundWithoutSale && !txn?.sale_error && <p className="text-sm">{t('eftpos.saving')}</p>}
             </div>
           </div>
         )}
 
         {status === 'approved' && txn?.sale_error && (
           <div role="alert" className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            <p className="font-bold">The card was {isRefund ? 'refunded' : 'charged'}, but the sale isn’t saved. Don’t charge again.</p>
+            <p className="font-bold">{t(isRefund ? 'eftpos.not_saved_R' : 'eftpos.not_saved_P')}</p>
             <p>{txn.sale_error}</p>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" isLoading={busy} onClick={() => run(() => eftposService.saveSale(id))}>Try saving again</Button>
+              <Button size="sm" isLoading={busy} onClick={() => run(() => eftposService.saveSale(id))}>{t('eftpos.save_again')}</Button>
               {!isRefund && isManager && txn.rfn && (
                 <Button
                   size="sm"
@@ -197,7 +196,7 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
                     setId(refund.eftpos_txn_id);
                   })}
                 >
-                  Refund the card
+                  {t('eftpos.refund_card')}
                 </Button>
               )}
             </div>
@@ -209,11 +208,11 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
             <XCircleIcon className="h-6 w-6 flex-shrink-0" />
             <div>
               <p className="font-bold">
-                {status === 'declined' ? 'Declined' : status === 'timed_out' ? 'Timed out' : 'Not sent to the card terminal'}
+                {t(`eftpos.${status}`)}
               </p>
               {txn?.response_text && <p className="text-sm">{txn.response_text}</p>}
               <p className="mt-1 text-sm">
-                {isRefund ? 'Nothing was refunded.' : 'The customer was not charged. You can try again or use another payment method.'}
+                {t(isRefund ? 'eftpos.nothing_refunded' : 'eftpos.not_charged')}
               </p>
             </div>
           </div>
@@ -224,17 +223,17 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
             <div className="flex items-start gap-3">
               <ExclamationTriangleIcon className="h-6 w-6 flex-shrink-0" />
               <div>
-                <p className="font-bold">Result not confirmed. Don’t charge again.</p>
-                <p>The link to the terminal was lost, so the card may have been charged. The POS keeps checking.</p>
+                <p className="font-bold">{t(isRefund ? 'eftpos.unknown_refund_title' : 'eftpos.unknown_title')}</p>
+                <p>{t(isRefund ? 'eftpos.unknown_refund_text' : 'eftpos.unknown_text')}</p>
               </div>
             </div>
-            <Button size="sm" isLoading={busy} onClick={() => run(eftposService.recover)}>Check now</Button>
+            <Button size="sm" isLoading={busy} onClick={() => run(eftposService.recover)}>{t('eftpos.check_now')}</Button>
             {isManager ? (
               <details>
-                <summary className="cursor-pointer font-semibold">The terminal can’t confirm it</summary>
+                <summary className="cursor-pointer font-semibold">{t('eftpos.cannot_confirm')}</summary>
                 <div className="mt-2 space-y-2">
                   <label className="block">
-                    Check the terminal’s own history or the bank first. How was it confirmed?
+                    {t('eftpos.how_confirmed')}
                     <input
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
@@ -243,25 +242,25 @@ export default function CardPaymentDialog({ paymentId, onSaved, onPartPaid, onCl
                   </label>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" disabled={busy || note.trim().length < 5}
-                      onClick={() => run(() => eftposService.resolve(id, 'approved', note.trim()))}>It was approved</Button>
+                      onClick={() => run(() => eftposService.resolve(id, 'approved', note.trim()))}>{t('eftpos.was_approved')}</Button>
                     <Button size="sm" variant="outline" disabled={busy || note.trim().length < 5}
-                      onClick={() => run(() => eftposService.resolve(id, 'declined', note.trim()))}>It was not approved</Button>
+                      onClick={() => run(() => eftposService.resolve(id, 'declined', note.trim()))}>{t('eftpos.was_not_approved')}</Button>
                   </div>
                 </div>
               </details>
-            ) : <p>If it stays like this, ask a manager.</p>}
+            ) : <p>{t('eftpos.ask_manager')}</p>}
           </div>
         )}
 
-        {printFailed && <p role="alert" className="text-sm font-semibold text-red-700">The card receipt didn’t print. Check the printer, then print it again.</p>}
+        {printFailed && <p role="alert" className="text-sm font-semibold text-red-700">{t('eftpos.receipt_print_failed')}</p>}
 
         <div className="flex justify-end gap-3">
           {!!payment?.receipts.length && (
             <Button variant="ghost" size="sm" leftIcon={<PrinterIcon className="h-4 w-4" />} onClick={() => void print(payment.receipts)}>
-              Print card receipt again
+              {t('eftpos.print_again')}
             </Button>
           )}
-          {!inProgress && <Button variant="outline" size="sm" onClick={close}>Close</Button>}
+          {!inProgress && <Button variant="outline" size="sm" onClick={close}>{t('eftpos.close')}</Button>}
         </div>
       </div>
     </Modal>

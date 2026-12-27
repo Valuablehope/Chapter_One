@@ -279,6 +279,21 @@ export class EftposModel extends BaseModel {
     return result.rows;
   }
 
+  /** Items that earlier card refunds of this sale already took back. */
+  static async findReturnedItems(saleId: string) {
+    const result = await this.query<{ product_id: string; unit_price: number; qty: number }>(
+      `SELECT si.product_id, si.unit_price::float AS unit_price, SUM(si.qty)::float AS qty
+       FROM sale_items si
+       WHERE si.is_return AND si.sale_id IN (
+         SELECT r.sale_id FROM eftpos_transactions r
+         JOIN eftpos_transactions p ON p.eftpos_txn_id = r.original_txn_id
+         WHERE p.sale_id = $1 AND r.status = 'approved')
+       GROUP BY si.product_id, si.unit_price`,
+      [saleId]
+    );
+    return result.rows;
+  }
+
   static async createPurchase(p: NewPurchase): Promise<EftposTransaction> {
     try {
       const result = await this.query<EftposTransaction>(

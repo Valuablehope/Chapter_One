@@ -107,6 +107,10 @@ export const findForSale = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await EftposModel.findForSale({ receiptNo: receipt_no, storeId: store.store_id }) });
 });
 
+export const getReturned = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await EftposModel.findReturnedItems(req.params.id) });
+});
+
 export const saveSale = asyncHandler(async (req: Request, res: Response) => {
   await eftpos.retrySale(req.params.id);
   res.json({ success: true, data: await eftpos.getPayment(req.params.id) });

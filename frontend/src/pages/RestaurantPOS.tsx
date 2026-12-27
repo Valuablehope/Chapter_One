@@ -10,6 +10,8 @@ import type { Customer } from '../services/customerService';
 import { API_BASE_URL } from '../services/api';
 import { CardSaleData, eftposService, errorMessage, newId, toCents, useEftposEnabled } from '../services/eftposService';
 import CardCheckout from '../components/eftpos/CardCheckout';
+import RestaurantRefund from '../components/eftpos/RestaurantRefund';
+import { formatMoney, storeLocale, usesGst } from '../utils/money';
 import { useAuthStore } from '../store/authStore';
 import { gradients, fonts } from '../styles/tokens';
 import { useTranslation } from '../i18n/I18nContext';
@@ -27,6 +29,8 @@ import {
   ModernReceiptFooter,
   ModernReceiptPayments,
   ModernReceiptQr,
+  ReceiptCardDetails,
+  ReceiptTaxInvoiceTitle,
   formatLbpGrand,
   formatLbpPlain,
 } from '../components/printReceipt';
@@ -107,6 +111,8 @@ interface CompletedOrder {
   amountGiven: number;
   /** Set when the bill was split */
   payments?: { method: string; amount: number }[];
+  /** Set when the card was taken by the card terminal */
+  cardPayments?: Sale['card_payments'];
   grandTotal: number;           // full invoice total (incl. delivery fee)
   subtotal: number;
   taxAmount: number;
@@ -184,6 +190,8 @@ export default function RestaurantPOS() {
 
   // Card payments through Linkly. When this is off, the checkout is unchanged.
   const eftposOn = useEftposEnabled();
+  const [showRefund, setShowRefund] = useState(false);
+  const canRefundToCard = eftposOn && (user?.role === 'manager' || user?.role === 'admin');
   const [cardPayment, setCardPayment] = useState<{
     orderKey: string;
     saleUid: string;
@@ -452,14 +460,7 @@ export default function RestaurantPOS() {
     };
   };
 
-  const formatCurrency = (amount: number) => {
-    const currency = settings?.currency_code || 'USD';
-    try {
-      return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: 2 }).format(amount);
-    } catch {
-      return `${currency} ${amount.toFixed(2)}`;
-    }
-  };
+  const formatCurrency = (amount: number) => formatMoney(amount, settings?.currency_code);
 
   /** Rate-derived LBP for a plain USD amount (fees, change) — no exact price exists. */
   const formatLBP = useCallback((amount: number): string | null => {
@@ -859,12 +860,13 @@ export default function RestaurantPOS() {
     if (toCents(Number(sale.grand_total)) !== toCents(computeTotals(order).drawerTotal)) {
       // Items were added after the card was charged: keep the order, with a new ID for the rest
       setOrders(prev => ({ ...prev, [orderKey]: { ...prev[orderKey], saleUid: undefined } }));
-      setCheckoutError(`This order changed after the card was charged. Receipt ${sale.receipt_no} covers what was paid. Remove those items before charging the rest.`);
+      setCheckoutError(t('eftpos.order_changed', { receipt: sale.receipt_no }));
       setShowCheckoutModal(true);
       return;
     }
     const { total, drawerTotal } = computeTotals(order);
     const completed = toCompletedOrder(order, 'card', total, sale.created_at, sale.receipt_no);
+    completed.cardPayments = sale.card_payments;
     if (sale.payments.length > 1) {
       completed.payments = sale.payments.map(p => ({ method: p.method, amount: Number(p.amount) }));
       // A delivery fee kept out of the drawer is paid in cash, as on the other receipts
@@ -999,7 +1001,7 @@ export default function RestaurantPOS() {
           setShowCheckoutModal(false);
           setCardPayment({ orderKey: selectedKey, saleUid, paymentId: payment.eftpos_txn_id });
         } catch (error) {
-          setCheckoutError(errorMessage(error, 'The card payment could not be started'));
+          setCheckoutError(errorMessage(error, t('eftpos.start_failed')));
           // The answer may have been lost after the payment began
           await resumeCardPayment(selectedKey, saleUid);
         }
@@ -1194,6 +1196,14 @@ export default function RestaurantPOS() {
                   <div className="text-[10px] text-blue-200 uppercase tracking-wide">{s.label}</div>
                 </div>
               ))}
+              {canRefundToCard && (
+                <button
+                  onClick={() => setShowRefund(true)}
+                  className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold hover:bg-white/20"
+                >
+                  <CreditCardIcon className="h-4 w-4" /> {t('eftpos.refund_button')}
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1999,7 +2009,7 @@ export default function RestaurantPOS() {
                     disabled={isSubmittingCheckout}
                     className="w-full py-2 border-2 border-secondary-500 text-secondary-600 font-semibold text-sm rounded-lg hover:bg-secondary-50 disabled:opacity-40"
                   >
-                    Split payment
+                    {t('eftpos.split')}
                   </button>
                 )}
 
@@ -2135,6 +2145,15 @@ export default function RestaurantPOS() {
           </div>
         )}
 
+        {showRefund && (
+          <RestaurantRefund
+            settings={settings}
+            formatCurrency={formatCurrency}
+            allowCash={enabledPaymentMethods.includes('cash')}
+            onClose={() => setShowRefund(false)}
+          />
+        )}
+
         {cardPayment && (
           <CardCheckout
             saleUid={cardPayment.saleUid}
@@ -2244,7 +2263,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
 
   const formatDate = (iso: string) => {
     try {
-      return new Intl.DateTimeFormat('en-US', {
+      return new Intl.DateTimeFormat(storeLocale(settings?.currency_code), {
         dateStyle: 'medium',
         timeStyle: 'short',
         timeZone: settings?.timezone || 'UTC',
@@ -2260,6 +2279,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
     ? formatLbpGrand(order.grandTotal, settings?.lbp_exchange_rate, settings?.round_lbp_to_1000)
     : null);
 
+  const gst = usesGst(settings);
   const metaRows = [
     { label: t('receipt.receipt_no'), value: order.receiptNo },
     { label: t('receipt.date'), value: formatDate(order.completedAt) },
@@ -2312,7 +2332,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
       value: formatCurrency(order.deliveryCharge),
     });
   }
-  if (order.taxAmount > 0) {
+  if (order.taxAmount > 0 && !gst) {
     totalRows.push({
       label: t('receipt.tax'),
       value: formatCurrency(order.taxAmount),
@@ -2323,6 +2343,10 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
     value: formatCurrency(order.grandTotal),
     emphasis: 'strong',
   });
+  // The prices already include the GST, so it goes below the total
+  if (order.taxAmount > 0 && gst) {
+    totalRows.push({ label: t(order.serviceFeeAmount + order.deliveryCharge > 0 ? 'receipt.gst_items' : 'receipt.gst_included'), value: formatCurrency(order.taxAmount) });
+  }
   if (lbp != null) {
     totalRows.push({
       label: t('receipt.net_total_lbp'),
@@ -2335,6 +2359,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
     return (
       <div className="bg-white receipt-print-root max-w-[80mm] mx-auto print:p-2 p-4 text-black text-xs">
         <ModernReceiptHeader settings={settings} />
+        <ReceiptTaxInvoiceTitle settings={settings} gst={order.taxAmount} extraCharges={order.serviceFeeAmount + order.deliveryCharge} />
         <ModernReceiptMeta rows={metaRows} />
         <ModernReceiptLineTable rows={lineRows} />
         <ModernReceiptTotals rows={totalRows} itemCount={lineRows.length} />
@@ -2343,6 +2368,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
           grandTotal={order.grandTotal}
           formatCurrency={formatCurrency}
         />
+        <ReceiptCardDetails cards={order.cardPayments} formatCurrency={formatCurrency} />
         <ModernReceiptQr imageUrl={settings?.receipt_qr_payment_link} />
         <ModernReceiptFooter settings={settings} variant="restaurant" />
       </div>
@@ -2352,6 +2378,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
   return (
     <div className="bg-white receipt-print-root max-w-[80mm] mx-auto print:p-2 p-4 text-black text-xs">
       <MinimalReceiptHeader settings={settings} />
+      <ReceiptTaxInvoiceTitle settings={settings} gst={order.taxAmount} extraCharges={order.serviceFeeAmount + order.deliveryCharge} />
       <MinimalReceiptMeta rows={metaRows} />
       <MinimalReceiptLineTable rows={lineRows} />
       <MinimalReceiptTotals rows={totalRows} />
@@ -2360,6 +2387,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
         grandTotal={order.grandTotal}
         formatCurrency={formatCurrency}
       />
+      <ReceiptCardDetails cards={order.cardPayments} formatCurrency={formatCurrency} />
       <MinimalReceiptFooter settings={settings} variant="restaurant" />
     </div>
   );
@@ -2437,7 +2465,8 @@ function BillReceipt({ data, settings, formatCurrency }: BillReceiptProps) {
       value: formatCurrency(totals.deliveryCharge),
     });
   }
-  if (totals.taxAmount > 0) {
+  const gst = usesGst(settings);
+  if (totals.taxAmount > 0 && !gst) {
     totalRows.push({
       label: t('receipt.tax'),
       value: formatCurrency(totals.taxAmount),
@@ -2448,6 +2477,9 @@ function BillReceipt({ data, settings, formatCurrency }: BillReceiptProps) {
     value: formatCurrency(totals.total),
     emphasis: 'strong',
   });
+  if (totals.taxAmount > 0 && gst) {
+    totalRows.push({ label: t(totals.serviceFeeAmount + totals.deliveryCharge > 0 ? 'receipt.gst_items' : 'receipt.gst_included'), value: formatCurrency(totals.taxAmount) });
+  }
   if (lbp != null) {
     totalRows.push({
       label: t('receipt.net_total_lbp'),

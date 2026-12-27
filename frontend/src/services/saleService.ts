@@ -111,6 +111,15 @@ export interface UpdateSaleData {
   }[];
 }
 
+/** A card terminal payment, as shown on the receipt */
+export interface SaleCardDetails {
+  txn_type: 'P' | 'R';
+  amount_cents: number;
+  card_type: string | null;
+  auth_code: string | null;
+  reference: string;
+}
+
 export interface Sale {
   sale_id: string;
   store_id: string;
@@ -130,6 +139,7 @@ export interface Sale {
   created_at: string;
   items: SaleItem[];
   payments: SalePayment[];
+  card_payments?: SaleCardDetails[];
   customer?: {
     customer_id: string;
     full_name?: string;

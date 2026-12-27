@@ -60,6 +60,12 @@ export interface SaleCardPayment extends EftposTransaction {
   refundable_cents: number;
 }
 
+export interface ReturnedItem {
+  product_id: string;
+  unit_price: number;
+  qty: number;
+}
+
 export interface EftposReceipt {
   receipt_id: string;
   receipt_type: string;
@@ -153,6 +159,8 @@ export const eftposService = {
   finishCart: (saleUid: string, method: RestMethod, amountCents: number) =>
     post<Sale>(`/for-cart/${saleUid}/finish`, { method, amount_cents: amountCents }),
   findForSale: (by: { sale_id: string } | { receipt_no: string }) => get<SaleCardPayment[]>('/for-sale', by),
+  /** What earlier card refunds of this sale already gave back */
+  getReturned: (saleId: string) => get<ReturnedItem[]>(`/returned/${saleId}`),
   claimReceiptPrint: async (id: string, receiptId: string) =>
     (await post<{ print: boolean }>(`/payments/${id}/receipts/${receiptId}/print`)).print,
 };
