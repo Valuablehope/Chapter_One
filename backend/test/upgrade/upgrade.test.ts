@@ -273,7 +273,9 @@ describe('automatic update switch', () => {
   test('off: an admin can still check by hand', async () => {
     await manager.check();
     assert.deepEqual(calls, ['check']);
-    listeners['update-not-available']({ version: '1.0.0' });
+    // The latest release can be older than this app: the screen shows what is installed.
+    listeners['update-not-available']({ version: '0.9.0' });
+    assert.deepEqual(manager.getLastStatus(), { status: 'up-to-date', version: '1.0.0' });
   });
   test('turning it on checks at once and is remembered', async () => {
     assert.equal(manager.setAutoUpdate(true), true);

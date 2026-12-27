@@ -95,8 +95,10 @@ async function init(mainWindow, dbConfig, desktopPath, uploadsDirs = []) {
   });
 
   autoUpdater.on('update-not-available', (info) => {
-    logger.info(`update-not-available: Current version ${info.version} is up to date.`);
-    emitStatus('up-to-date', { version: info.version });
+    // info.version is the latest release, which can be older than this app.
+    const current = require('electron').app.getVersion();
+    logger.info(`update-not-available: Nothing newer than ${current} (latest on GitHub: ${info.version}).`);
+    emitStatus('up-to-date', { version: current });
   });
 
   autoUpdater.on('download-progress', (progressObj) => {
