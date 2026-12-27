@@ -88,7 +88,6 @@ export default function UsersTab() {
               </div>
               <Button
                 onClick={openAddModal}
-                className="bg-secondary-500 hover:bg-secondary-600 text-white font-semibold shadow-lg hover:shadow-xl transition-all"
                 leftIcon={<PlusIcon className="w-5 h-5" />}
               >
                 {t('admin.users.add_user')}
@@ -180,23 +179,23 @@ export default function UsersTab() {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right">
                             <div className="flex items-center justify-end gap-1">
-                              <button
+                              <Button
                                 title={t('admin.users.edit')}
                                 aria-label={t('admin.users.edit')}
                                 onClick={() => openEditModal(u)}
-                                className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+                                variant="ghost" size="sm" iconOnly
                               >
                                 <PencilIcon className="w-4 h-4" />
-                              </button>
+                              </Button>
                               {u.user_id !== user?.userId && (
-                                <button
+                                <Button
                                   title={t('admin.users.delete')}
                                   aria-label={t('admin.users.delete')}
                                   onClick={() => handleDelete(u)}
-                                  className="p-1.5 rounded-lg text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
+                                  variant="danger-quiet" size="sm" iconOnly
                                 >
                                   <TrashIcon className="w-4 h-4" />
-                                </button>
+                                </Button>
                               )}
                             </div>
                           </td>

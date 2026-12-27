@@ -195,19 +195,18 @@ function MenuModalComponent({ isOpen, storeId, editingMenu, onClose, onSaved }: 
           <FieldLabel>Menu Type</FieldLabel>
           <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-1">
             {MENU_TYPE_OPTIONS.map(opt => (
-              <button
+              <Button
                 key={opt.value}
                 type="button"
                 onClick={() => setForm(p => ({ ...p, menu_type: opt.value }))}
-                className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border-2 text-xs font-semibold transition-all duration-150 cursor-pointer
-                  ${form.menu_type === opt.value
-                    ? `${opt.color} ring-2 ring-offset-1 ring-current shadow-sm scale-[1.03]`
-                    : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-white'
-                  }`}
+                variant="choice"
+                size="xs"
+                selected={form.menu_type === opt.value}
+                className="flex-col gap-1 rounded-xl px-2 py-2.5"
               >
                 <span className="text-lg">{opt.emoji}</span>
                 <span>{opt.label}</span>
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -216,7 +215,7 @@ function MenuModalComponent({ isOpen, storeId, editingMenu, onClose, onSaved }: 
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
           {/* Active toggle */}
           <label className={`flex flex-1 items-center gap-3 px-4 py-3 rounded-xl border-2 cursor-pointer transition-all
-            ${form.is_active ? 'bg-emerald-50 border-emerald-200' : 'bg-gray-50 border-gray-200'}`}>
+            ${form.is_active ? 'bg-action-soft border-action-border' : 'bg-gray-50 border-gray-200'}`}>
             <div className="relative flex-shrink-0">
               <input
                 type="checkbox"
@@ -224,21 +223,21 @@ function MenuModalComponent({ isOpen, storeId, editingMenu, onClose, onSaved }: 
                 onChange={e => setForm(p => ({ ...p, is_active: e.target.checked }))}
                 className="sr-only peer"
               />
-              <div className="w-10 h-5 rounded-full bg-gray-200 peer-checked:bg-emerald-500
+              <div className="w-10 h-5 rounded-full bg-gray-200 peer-checked:bg-action
                              after:content-[''] after:absolute after:top-0.5 after:left-0.5
                              after:bg-white after:rounded-full after:h-4 after:w-4
                              after:transition-all after:shadow-sm
                              peer-checked:after:translate-x-5 transition-colors" />
             </div>
             <div>
-              <span className={`text-sm font-semibold ${form.is_active ? 'text-emerald-800' : 'text-gray-600'}`}>
+              <span className={`text-sm font-semibold ${form.is_active ? 'text-action-hover' : 'text-gray-600'}`}>
                 {form.is_active ? 'Active' : 'Inactive'}
               </span>
               <p className="text-xs text-gray-400 mt-0.5">
                 {form.is_active ? 'This menu will appear on the POS' : 'Hidden from the POS'}
               </p>
             </div>
-            {form.is_active && <CheckCircleIcon className="w-5 h-5 text-emerald-500 ml-auto flex-shrink-0" />}
+            {form.is_active && <CheckCircleIcon className="w-5 h-5 text-action ml-auto flex-shrink-0" />}
           </label>
 
           {/* Display order */}

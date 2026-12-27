@@ -117,14 +117,16 @@ function MenuCard({ menu, onEdit, onDelete, onToggleActive, toggling }: MenuCard
 
         {/* Preview toggle */}
         {menu.categories.length > 0 && (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => setExpanded(x => !x)}
-            className="flex items-center gap-1 text-xs text-secondary-600 hover:text-secondary-700 font-semibold transition-colors mb-3"
+            leftIcon={<EyeIcon className="w-3.5 h-3.5" />}
+            className="mb-3"
           >
-            <EyeIcon className="w-3.5 h-3.5" />
             {expanded ? 'Hide preview' : 'Preview'}
-          </button>
+          </Button>
         )}
 
         {/* Category/item preview */}
@@ -153,42 +155,37 @@ function MenuCard({ menu, onEdit, onDelete, onToggleActive, toggling }: MenuCard
         {/* Action row */}
         <div className="flex items-center gap-1.5 pt-2 border-t border-gray-100">
           {/* Toggle active */}
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="xs"
             onClick={() => onToggleActive(menu)}
             disabled={toggling}
-            className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold
-              transition-all border
-              ${menu.is_active
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
-              } disabled:opacity-50`}
+            leftIcon={menu.is_active ? <XCircleIcon className="w-3.5 h-3.5" /> : <CheckCircleIcon className="w-3.5 h-3.5" />}
+            className="flex-1"
           >
-            {menu.is_active
-              ? <><XCircleIcon className="w-3.5 h-3.5" />Deactivate</>
-              : <><CheckCircleIcon className="w-3.5 h-3.5" />Activate</>
-            }
-          </button>
+            {menu.is_active ? 'Deactivate' : 'Activate'}
+          </Button>
 
-          <button
+          <Button
             type="button"
             title="Edit"
             aria-label="Edit"
             onClick={() => onEdit(menu)}
-            className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+            variant="ghost" size="sm" iconOnly
           >
             <PencilIcon className="w-3.5 h-3.5" />
-          </button>
+          </Button>
 
-          <button
+          <Button
             type="button"
             title="Delete"
             aria-label="Delete"
             onClick={() => onDelete(menu)}
-            className="p-1.5 rounded-lg text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
+            variant="danger-quiet" size="sm" iconOnly
           >
             <TrashIcon className="w-3.5 h-3.5" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -341,7 +338,6 @@ export default function MenusTab() {
             <Button
               onClick={() => { setEditingMenu(null); setShowModal(true); }}
               size="sm"
-              className="bg-secondary-500 hover:bg-secondary-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
               leftIcon={<PlusIcon className="w-4 h-4" />}
               disabled={!selectedRestaurantStore}
             >
@@ -369,20 +365,19 @@ export default function MenusTab() {
             </div>
 
             {/* Active filter */}
-            <div className="flex rounded-lg border-2 border-gray-200 overflow-hidden text-xs font-semibold">
+            <div className="flex gap-0.5 rounded-xl border border-gray-200 bg-gray-50 p-0.5">
               {(['all', 'active', 'inactive'] as const).map(f => (
-                <button
+                <Button
                   key={f}
                   type="button"
+                  variant="tab"
+                  size="xs"
+                  selected={activeFilter === f}
                   onClick={() => { setActiveFilter(f); setPage(1); }}
-                  className={`px-3 py-1.5 capitalize transition-colors
-                    ${activeFilter === f
-                      ? 'bg-secondary-500 text-white'
-                      : 'bg-white text-gray-600 hover:bg-gray-50'
-                    }`}
+                  className="capitalize"
                 >
                   {f}
-                </button>
+                </Button>
               ))}
             </div>
 

@@ -256,7 +256,7 @@ function Toggle({
           className="sr-only peer"
         />
         <div
-          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-secondary-500
+          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-action
                      after:content-[''] after:absolute after:top-0.5 after:left-0.5
                      after:bg-white after:rounded-full after:h-5 after:w-5
                      after:transition-all after:shadow-sm
@@ -498,19 +498,18 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
-            <button
+            <Button
               key={tab.id}
               type="button"
+              variant="tab"
+              size="xs"
+              selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-lg text-xs font-semibold transition-all duration-150
-                ${active
-                  ? 'bg-white text-secondary-600 shadow-sm border border-gray-200'
-                  : 'text-gray-500 hover:text-gray-700 hover:bg-white/60'
-                }`}
+              className="flex-1 gap-1.5 px-2 py-2"
             >
-              <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${active ? 'text-secondary-600' : ''}`} />
+              <Icon className="w-3.5 h-3.5 flex-shrink-0" />
               <span className="hidden sm:inline">{tab.label}</span>
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -633,13 +632,15 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                   <p className="mt-1 text-xs text-gray-400">Used for the time on receipts</p>
                 )}
                 {formData.timezone.trim() !== computerTimeZone() && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => set('timezone', computerTimeZone())}
-                    className="mt-1 text-xs font-semibold text-secondary-500 hover:underline"
+                    variant="ghost"
+                  size="xs"
+                  className="mt-1"
                   >
                     Use this computer's timezone ({computerTimeZone()})
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -820,13 +821,17 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                           className="w-full h-full object-contain"
                           crossOrigin="anonymous"
                         />
-                        <button
+                        <Button
                           type="button"
                           onClick={removeLogoImage}
-                          className="absolute top-1 right-1 p-1 bg-white/80 hover:bg-white text-red-500 rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                          variant="danger-quiet"
+                          size="xs"
+                          iconOnly
+                          aria-label="Remove logo"
+                          className="absolute top-1 right-1 rounded-full bg-white/80 shadow-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                         >
                           <XMarkIcon className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </>
                     ) : (
                       <label className="flex flex-col items-center justify-center w-full h-full cursor-pointer">
@@ -873,13 +878,17 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                             className="w-full h-full object-contain"
                             crossOrigin="anonymous"
                           />
-                          <button
+                          <Button
                             type="button"
                             onClick={removeQrImage}
-                            className="absolute top-1 right-1 p-1 bg-white/80 hover:bg-white text-red-500 rounded-full shadow-sm opacity-0 group-hover:opacity-100 transition-opacity"
+                            variant="danger-quiet"
+                          size="xs"
+                          iconOnly
+                          aria-label="Remove QR image"
+                          className="absolute top-1 right-1 rounded-full bg-white/80 shadow-sm opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
                           >
                             <XMarkIcon className="w-3.5 h-3.5" />
-                          </button>
+                          </Button>
                         </>
                       ) : (
                         <label className="flex flex-col items-center justify-center w-full h-full cursor-pointer">
@@ -978,26 +987,24 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
               ] as { key: keyof StoreFormData; label: string; description: string }[]).map(({ key, label, description }) => {
                 const enabled = formData[key] as boolean;
                 return (
-                  <button
+                  <Button
                     key={key}
                     type="button"
                     onClick={() => set(key, !enabled)}
-                    className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-all ${
-                      enabled
-                        ? 'border-secondary-400 bg-secondary-50'
-                        : 'border-gray-200 bg-white opacity-60'
-                    }`}
+                    variant="choice"
+                    selected={enabled}
+                    className={`justify-start gap-3 rounded-xl p-3 text-left rtl:text-right ${enabled ? '' : 'opacity-60'}`}
                   >
                     <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center flex-shrink-0 transition-colors ${
-                      enabled ? 'border-secondary-500 bg-secondary-500' : 'border-gray-300 bg-white'
+                      enabled ? 'border-action bg-action' : 'border-gray-300 bg-white'
                     }`}>
                       {enabled && <CheckIcon className="w-3 h-3 text-white" />}
                     </div>
                     <div className="min-w-0">
-                      <p className={`text-sm font-semibold leading-tight ${enabled ? 'text-secondary-700' : 'text-gray-500'}`}>{label}</p>
-                      <p className="text-[11px] text-gray-400 leading-tight mt-0.5">{description}</p>
+                      <p className={`text-sm font-semibold leading-tight ${enabled ? 'text-action-hover' : 'text-gray-500'}`}>{label}</p>
+                      <p className="text-[11px] font-normal text-gray-400 leading-tight mt-0.5">{description}</p>
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -1067,15 +1074,13 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                 // Use each theme's own primary color for the active indicator
                 const primaryColor = theme.swatches[1] ?? theme.swatches[0];
                 return (
-                  <button
+                  <Button
                     key={theme.id}
                     type="button"
                     onClick={() => handleThemeSelect(theme.id)}
-                    className={`
-                      relative flex flex-col rounded-xl border-2 p-3.5 text-left w-full
-                      transition-all duration-200 group cursor-pointer
-                      ${isActive ? 'shadow-md' : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'}
-                    `}
+                    variant="choice"
+                    selected={isActive}
+                    className="relative w-full flex-col items-start justify-start rounded-xl p-3.5 text-left rtl:text-right"
                     style={isActive ? {
                       borderColor: primaryColor,
                       background: `${primaryColor}10`,
@@ -1099,7 +1104,7 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                     >
                       {theme.name}
                     </p>
-                    <p className="text-[11px] text-gray-400 mt-0.5 leading-snug">
+                    <p className="text-[11px] font-normal text-gray-400 mt-0.5 leading-snug">
                       {theme.description}
                     </p>
 
@@ -1112,7 +1117,7 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                         <CheckIcon className="w-3 h-3 text-white" />
                       </span>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -1143,24 +1148,22 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                     const aaSizes = { sm: '15px', md: '18px', lg: '22px', xl: '26px' };
                     const isActive = formData.heading_size === scale;
                     return (
-                      <button
+                      <Button
                         key={scale}
                         type="button"
                         onClick={() => set('heading_size', scale)}
-                        className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 transition-all duration-150 cursor-pointer ${
-                          isActive
-                            ? 'border-secondary-500 bg-secondary-50 shadow-sm'
-                            : 'border-gray-200 bg-white hover:border-secondary-300 hover:bg-gray-50'
-                        }`}
+                        variant="choice"
+                        selected={isActive}
+                        className="flex-col gap-1.5 rounded-xl p-2.5"
                       >
                         <span
-                          className={`font-bold leading-none ${isActive ? 'text-secondary-600' : 'text-gray-700'}`}
+                          className={`font-bold leading-none ${isActive ? 'text-action' : 'text-gray-700'}`}
                           style={{ fontSize: aaSizes[scale] }}
                         >Aa</span>
                         <span className={`text-[10px] font-semibold uppercase tracking-wide ${
-                          isActive ? 'text-secondary-500' : 'text-gray-400'
+                          isActive ? 'text-action' : 'text-gray-400'
                         }`}>{labels[scale]}</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -1176,24 +1179,22 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                     const aaSizes = { sm: '11px', md: '13px', lg: '15px', xl: '17px' };
                     const isActive = formData.body_size === scale;
                     return (
-                      <button
+                      <Button
                         key={scale}
                         type="button"
                         onClick={() => set('body_size', scale)}
-                        className={`flex flex-col items-center gap-1.5 p-2.5 rounded-xl border-2 transition-all duration-150 cursor-pointer ${
-                          isActive
-                            ? 'border-secondary-500 bg-secondary-50 shadow-sm'
-                            : 'border-gray-200 bg-white hover:border-secondary-300 hover:bg-gray-50'
-                        }`}
+                        variant="choice"
+                        selected={isActive}
+                        className="flex-col gap-1.5 rounded-xl p-2.5"
                       >
                         <span
-                          className={`font-medium leading-none ${isActive ? 'text-secondary-600' : 'text-gray-700'}`}
+                          className={`font-medium leading-none ${isActive ? 'text-action' : 'text-gray-700'}`}
                           style={{ fontSize: aaSizes[scale] }}
                         >Aa</span>
                         <span className={`text-[10px] font-semibold uppercase tracking-wide ${
-                          isActive ? 'text-secondary-500' : 'text-gray-400'
+                          isActive ? 'text-action' : 'text-gray-400'
                         }`}>{labels[scale]}</span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>

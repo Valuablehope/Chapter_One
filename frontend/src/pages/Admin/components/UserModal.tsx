@@ -68,7 +68,7 @@ function Toggle({
           className="sr-only peer"
         />
         <div
-          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-secondary-500
+          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-action
                      after:content-[''] after:absolute after:top-0.5 after:left-0.5
                      after:bg-white after:rounded-full after:h-5 after:w-5
                      after:transition-all after:shadow-sm
@@ -214,20 +214,18 @@ export default function UserModal({
             {ROLE_OPTIONS.map((opt) => {
               const active = formData.role === opt.value;
               return (
-                <button
+                <Button
                   key={opt.value}
                   type="button"
                   onClick={() => setFormData({ ...formData, role: opt.value })}
-                  className={`flex flex-col items-center gap-0.5 px-2 py-2.5 rounded-lg border text-center transition-all duration-150
-                    ${active
-                      ? 'border-secondary-500 bg-secondary-50 text-secondary-700'
-                      : 'border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:bg-gray-50'
-                    }`}
+                  variant="choice"
+                  selected={active}
+                  className="flex-col gap-0.5 px-2 py-2.5"
                 >
-                  <ShieldCheckIcon className={`w-4 h-4 ${active ? 'text-secondary-500' : 'text-gray-300'}`} />
+                  <ShieldCheckIcon className={`w-4 h-4 ${active ? 'text-action' : 'text-gray-300'}`} />
                   <span className="text-xs font-semibold">{opt.label}</span>
-                  <span className="text-[10px] leading-tight text-gray-400">{opt.description}</span>
-                </button>
+                  <span className="text-[10px] font-normal leading-tight text-gray-500">{opt.description}</span>
+                </Button>
               );
             })}
           </div>

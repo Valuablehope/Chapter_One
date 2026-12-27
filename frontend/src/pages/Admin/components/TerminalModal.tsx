@@ -74,7 +74,7 @@ function Toggle({
           className="sr-only peer"
         />
         <div
-          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-secondary-500
+          className="w-11 h-6 rounded-full bg-gray-200 peer-checked:bg-action
                      after:content-[''] after:absolute after:top-0.5 after:left-0.5
                      after:bg-white after:rounded-full after:h-5 after:w-5
                      after:transition-all after:shadow-sm

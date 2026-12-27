@@ -26,6 +26,13 @@ export interface AppTheme {
 }
 
 /**
+ * Button colours: every theme sets --color-action, -hover and -active. Pick an
+ * --color-action that keeps white text readable (contrast of 4.5 or more),
+ * which the 500 step of most palettes does not. --color-action-on in index.css
+ * is the text on top of it.
+ */
+
+/**
  * Chrome foregrounds for the four themes whose sidebar and banners are dark
  * enough to carry white text. Every theme must spread or restate these keys:
  * applyTheme() sets the vars it is given but never clears the ones it isn't,
@@ -67,6 +74,9 @@ export const THEMES: AppTheme[] = [
       '--color-secondary-700':  '#1f4e88',
       '--color-secondary-800':  '#15345b',
       '--color-secondary-900':  '#0a1a2e',
+      '--color-action':         '#2a68b5',
+      '--color-action-hover':   '#1f4e88',
+      '--color-action-active':  '#15345b',
       '--color-accent':         '#3582e2',
       '--color-accent-light':   '#e8f1fc',
       '--color-bg':             '#f0f4fa',
@@ -107,6 +117,9 @@ export const THEMES: AppTheme[] = [
       '--color-secondary-700':  '#0a0a0a',
       '--color-secondary-800':  '#050505',
       '--color-secondary-900':  '#000000',
+      '--color-action':         '#1a1a1a',
+      '--color-action-hover':   '#333333',
+      '--color-action-active':  '#000000',
       '--color-accent':         '#1a1a1a',
       '--color-accent-light':   '#f0f0f0',
       '--color-bg':             '#f7f7f7',
@@ -147,6 +160,9 @@ export const THEMES: AppTheme[] = [
       '--color-secondary-700':  '#065f46',
       '--color-secondary-800':  '#064e3b',
       '--color-secondary-900':  '#022c22',
+      '--color-action':         '#047857',
+      '--color-action-hover':   '#065f46',
+      '--color-action-active':  '#064e3b',
       '--color-accent':         '#059669',
       '--color-accent-light':   '#d1fae5',
       '--color-bg':             '#f0faf5',
@@ -187,6 +203,9 @@ export const THEMES: AppTheme[] = [
       '--color-secondary-700':  '#4338ca',
       '--color-secondary-800':  '#3730a3',
       '--color-secondary-900':  '#312e81',
+      '--color-action':         '#4f46e5',
+      '--color-action-hover':   '#4338ca',
+      '--color-action-active':  '#3730a3',
       '--color-accent':         '#6366f1',
       '--color-accent-light':   '#e0e7ff',
       '--color-bg':             '#f1f3f9',
@@ -246,6 +265,9 @@ export const THEMES: AppTheme[] = [
       // 800/900 kept deep for rare high-contrast needs (e.g. active pill text).
       '--color-secondary-800':  '#a93e48',
       '--color-secondary-900':  '#8a3139',
+      '--color-action':         '#c24a53',
+      '--color-action-hover':   '#a93e48',
+      '--color-action-active':  '#8a3139',
       '--color-accent':         '#e8717a',
       '--color-accent-light':   '#fce8e9',
       // Neutral canvas — the pink lives on the chrome, not behind the content.

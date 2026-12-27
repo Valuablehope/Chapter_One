@@ -37,6 +37,12 @@
   --color-secondary-800: #15345b;
   --color-secondary-900: #0a1a2e;
 
+  /* ── Buttons and switches ── */
+  --color-action:        #2a68b5;
+  --color-action-hover:  #1f4e88;
+  --color-action-active: #15345b;
+  --color-action-on:     #ffffff;
+
   /* ── Accent (Blue highlight) ── */
   --color-accent:        #3582e2;
   --color-accent-light:  #e8f1fc;

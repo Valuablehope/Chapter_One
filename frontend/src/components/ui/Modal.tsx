@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { clsx } from 'clsx';
+import Button from './Button';
 
 interface ModalProps {
   isOpen: boolean;
@@ -87,13 +88,15 @@ export default function Modal({
               <h2 className="text-lg sm:text-xl font-bold text-gray-900 pr-2">{typeof title === 'string' ? title : title}</h2>
             )}
             {showCloseButton && (
-              <button
+              <Button
                 onClick={onClose}
-                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition flex-shrink-0"
+                variant="ghost"
+                iconOnly
+                className="flex-shrink-0"
                 aria-label="Close"
               >
                 <XMarkIcon className="w-5 h-5" />
-              </button>
+              </Button>
             )}
           </div>
         )}

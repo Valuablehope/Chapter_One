@@ -36,73 +36,27 @@ export default function ToolsDeskTab() {
         <>
           <p className="text-xs text-gray-500 mb-3">{t('admin.tools_desk.subtitle')}</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <button
-              onClick={() => setActiveTool('reactivate_product')}
-              className="text-left"
-            >
-              <Card className="h-full border-2 border-gray-100 hover:border-secondary-300 hover:shadow-md transition-all">
-                <div className="p-4 flex items-start gap-3">
-                  <div className="p-2 bg-secondary-50 rounded-lg text-secondary-500 flex-shrink-0">
-                    <ArrowPathIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.reactivate_product.title')}</div>
-                    <div className="text-xs text-gray-500 mt-1">{t('admin.tools_desk.tools.reactivate_product.description')}</div>
-                  </div>
-                </div>
-              </Card>
-            </button>
-
-            <button
-              onClick={() => setActiveTool('this_terminal')}
-              className="text-left"
-            >
-              <Card className="h-full border-2 border-gray-100 hover:border-secondary-300 hover:shadow-md transition-all">
-                <div className="p-4 flex items-start gap-3">
-                  <div className="p-2 bg-secondary-50 rounded-lg text-secondary-500 flex-shrink-0">
-                    <ComputerDesktopIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.this_terminal.title')}</div>
-                    <div className="text-xs text-gray-500 mt-1">{t('admin.tools_desk.tools.this_terminal.description')}</div>
-                  </div>
-                </div>
-              </Card>
-            </button>
-
-            <button
-              onClick={() => setActiveTool('linkly')}
-              className="text-left"
-            >
-              <Card className="h-full border-2 border-gray-100 hover:border-secondary-300 hover:shadow-md transition-all">
-                <div className="p-4 flex items-start gap-3">
-                  <div className="p-2 bg-secondary-50 rounded-lg text-secondary-500 flex-shrink-0">
-                    <CreditCardIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.linkly.title')}</div>
-                    <div className="text-xs text-gray-500 mt-1">{t('admin.tools_desk.tools.linkly.description')}</div>
-                  </div>
-                </div>
-              </Card>
-            </button>
-
-            <button
-              onClick={() => setActiveTool('updates')}
-              className="text-left"
-            >
-              <Card className="h-full border-2 border-gray-100 hover:border-secondary-300 hover:shadow-md transition-all">
-                <div className="p-4 flex items-start gap-3">
-                  <div className="p-2 bg-secondary-50 rounded-lg text-secondary-500 flex-shrink-0">
-                    <ArrowDownTrayIcon className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.updates.title')}</div>
-                    <div className="text-xs text-gray-500 mt-1">{t('admin.tools_desk.tools.updates.description')}</div>
-                  </div>
-                </div>
-              </Card>
-            </button>
+            {([
+              { key: 'reactivate_product', icon: ArrowPathIcon },
+              { key: 'this_terminal', icon: ComputerDesktopIcon },
+              { key: 'linkly', icon: CreditCardIcon },
+              { key: 'updates', icon: ArrowDownTrayIcon },
+            ] as const).map(({ key, icon: Icon }) => (
+              <Button
+                key={key}
+                variant="choice"
+                onClick={() => setActiveTool(key)}
+                className="items-start justify-start gap-3 rounded-xl p-4 text-left rtl:text-right shadow-sm"
+              >
+                <span className="p-2 bg-action-soft rounded-lg text-action flex-shrink-0">
+                  <Icon className="w-5 h-5" />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold text-gray-900">{t(`admin.tools_desk.tools.${key}.title`)}</span>
+                  <span className="block text-xs font-normal text-gray-500 mt-1">{t(`admin.tools_desk.tools.${key}.description`)}</span>
+                </span>
+              </Button>
+            ))}
           </div>
         </>
       )}
@@ -117,13 +71,15 @@ export default function ToolsDeskTab() {
 
       {activeTool === 'linkly' && (
         <div>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={() => setActiveTool(null)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-secondary-500 mb-3"
+            leftIcon={<ArrowUturnLeftIcon className="w-3.5 h-3.5 rtl:-scale-x-100" />}
+            className="mb-3"
           >
-            <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
             {t('admin.tools_desk.back')}
-          </button>
+          </Button>
           <Card className="border-2 border-gray-100 shadow-md">
             <div className="p-4 space-y-4">
               <div className="flex items-center gap-2">
@@ -138,13 +94,15 @@ export default function ToolsDeskTab() {
 
       {activeTool === 'updates' && (
         <div>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={() => setActiveTool(null)}
-            className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-secondary-500 mb-3"
+            leftIcon={<ArrowUturnLeftIcon className="w-3.5 h-3.5 rtl:-scale-x-100" />}
+            className="mb-3"
           >
-            <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
             {t('admin.tools_desk.back')}
-          </button>
+          </Button>
           <Card className="border-2 border-gray-100 shadow-md">
             <div className="p-4 space-y-4">
               <div className="flex items-center gap-2">
@@ -213,13 +171,15 @@ function ThisTerminalTool({ onBack }: { onBack: () => void }) {
 
   return (
     <div>
-      <button
+      <Button
+        variant="ghost"
+        size="xs"
         onClick={onBack}
-        className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-secondary-500 mb-3"
+        leftIcon={<ArrowUturnLeftIcon className="w-3.5 h-3.5 rtl:-scale-x-100" />}
+        className="mb-3"
       >
-        <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
         {t('admin.tools_desk.back')}
-      </button>
+      </Button>
 
       <Card className="border-2 border-gray-100 shadow-md">
         <div className="p-4 space-y-4">
@@ -345,13 +305,15 @@ function ReactivateProductTool({ onBack }: { onBack: () => void }) {
 
   return (
     <div>
-      <button
+      <Button
+        variant="ghost"
+        size="xs"
         onClick={onBack}
-        className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-secondary-500 mb-3"
+        leftIcon={<ArrowUturnLeftIcon className="w-3.5 h-3.5 rtl:-scale-x-100" />}
+        className="mb-3"
       >
-        <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
         {t('admin.tools_desk.back')}
-      </button>
+      </Button>
 
       <Card className="border-2 border-gray-100 shadow-md">
         <div className="p-4">

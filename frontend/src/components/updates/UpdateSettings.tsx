@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import Button from '../ui/Button';
+import Switch from '../ui/Switch';
 import { useTranslation } from '../../i18n/I18nContext';
 
 type Status = { status: string; percent?: number; version?: string };
@@ -67,17 +68,12 @@ export default function UpdateSettings() {
           <p className="text-sm font-bold text-gray-900" id="auto-update-switch">{t('updates.switch')}</p>
           <p className="text-xs text-gray-500">{t(on ? 'updates.on' : 'updates.off')}</p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
+        <Switch
+          checked={on}
           aria-labelledby="auto-update-switch"
           disabled={saving}
           onClick={toggle}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-secondary-500' : 'bg-gray-300'}`}
-        >
-          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${on ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'}`} />
-        </button>
+        />
       </div>
 
       <div className="text-sm text-gray-700" role="status">

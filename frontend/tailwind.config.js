@@ -20,6 +20,17 @@ export default {
           DEFAULT: '#F5F1EB',
           bg: '#F5F1EB',
         },
+        // Action - buttons and switches. Follows the picked theme (themes.ts).
+        // CSS variables, so opacity modifiers such as bg-action/50 do not work.
+        action: {
+          DEFAULT: 'var(--color-action)',
+          hover:   'var(--color-action-hover)',
+          active:  'var(--color-action-active)',
+          on:      'var(--color-action-on)',
+          soft:    'var(--color-secondary-50)',
+          tint:    'var(--color-secondary-100)',
+          border:  'var(--color-secondary-300)',
+        },
         // Secondary - Brand Blue
         secondary: {
           50:  '#e8f1fc',

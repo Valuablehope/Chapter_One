@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import Button from '../ui/Button';
+import Switch from '../ui/Switch';
 import { useTranslation } from '../../i18n/I18nContext';
 import { EftposConfig, eftposService, errorMessage } from '../../services/eftposService';
 
@@ -64,17 +65,12 @@ export default function EftposSettings() {
             {t(config.eftpos_enabled ? 'eftpos.settings_on' : 'eftpos.settings_off')}
           </p>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={config.eftpos_enabled}
+        <Switch
+          checked={config.eftpos_enabled}
           aria-labelledby="linkly-switch"
           disabled={!!busy}
           onClick={() => save({ ...config, eftpos_enabled: !config.eftpos_enabled })}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${config.eftpos_enabled ? 'bg-secondary-500' : 'bg-gray-300'}`}
-        >
-          <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.eftpos_enabled ? 'translate-x-6 rtl:-translate-x-6' : 'translate-x-1 rtl:-translate-x-1'}`} />
-        </button>
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

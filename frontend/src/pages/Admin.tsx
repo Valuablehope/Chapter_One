@@ -498,18 +498,17 @@ export default function Admin() {
               { key: 'scales', label: t('admin.tabs.scales'), icon: ScaleIcon },
               { key: 'tools', label: t('admin.tabs.tools'), icon: WrenchScrewdriverIcon },
             ] as const).map(({ key, label, icon: Icon }) => (
-              <button
+              <Button
                 key={key}
+                variant="tab"
+                size="xs"
+                selected={activeTab === key}
                 onClick={() => handleTabChange(key as AdminTab)}
-                className={`px-3 py-2 text-xs font-bold border-b-2 transition-all duration-200 flex items-center gap-1.5 ${
-                  activeTab === key
-                    ? `border-secondary-500 text-secondary-600 bg-secondary-50`
-                    : 'border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300'
-                }`}
+                leftIcon={<Icon className="w-4 h-4" />}
+                className={`flex-shrink-0 rounded-b-none border-0 border-b-2 px-3 py-2 ${activeTab === key ? 'border-action' : ''}`}
               >
-                <Icon className="w-4 h-4" />
                 {label}
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -562,7 +561,6 @@ export default function Admin() {
                       setShowUserModal(true);
                     }}
                     size="sm"
-                    className="bg-secondary-500 hover:bg-secondary-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
                     leftIcon={<PlusIcon className="w-4 h-4" />}
                   >
                     Add User
@@ -660,7 +658,7 @@ export default function Admin() {
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1">
-                                <button
+                                <Button
                                   title="Edit"
                                   aria-label="Edit"
                                   onClick={() => {
@@ -669,19 +667,19 @@ export default function Admin() {
                                     setUserFormErrors({});
                                     setShowUserModal(true);
                                   }}
-                                  className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+                                  variant="ghost" size="sm" iconOnly
                                 >
                                   <PencilIcon className="w-4 h-4" />
-                                </button>
+                                </Button>
                                 {u.user_id !== user?.userId && (
-                                  <button
+                                  <Button
                                     title="Delete"
                                     aria-label="Delete"
                                     onClick={() => handleUserDelete(u)}
-                                    className="p-1.5 rounded-lg text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
+                                    variant="danger-quiet" size="sm" iconOnly
                                   >
                                     <TrashIcon className="w-4 h-4" />
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             </td>
@@ -758,7 +756,6 @@ export default function Admin() {
                       setShowStoreModal(true);
                     }}
                     size="sm"
-                    className="bg-secondary-500 hover:bg-secondary-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
                     leftIcon={<PlusIcon className="w-4 h-4" />}
                   >
                     Add Store
@@ -850,25 +847,25 @@ export default function Admin() {
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1">
-                                <button
+                                <Button
                                   title="Edit"
                                   aria-label="Edit"
                                   onClick={() => {
                                     setEditingStore(s);
                                     setShowStoreModal(true);
                                   }}
-                                  className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+                                  variant="ghost" size="sm" iconOnly
                                 >
                                   <PencilIcon className="w-4 h-4" />
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                   title="Delete"
                                   aria-label="Delete"
                                   onClick={() => handleStoreDelete(s)}
-                                  className="p-1.5 rounded-lg text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
+                                  variant="danger-quiet" size="sm" iconOnly
                                 >
                                   <TrashIcon className="w-4 h-4" />
-                                </button>
+                                </Button>
                               </div>
                             </td>
                           </tr>
@@ -963,7 +960,6 @@ export default function Admin() {
                       setShowTerminalModal(true);
                     }}
                     size="sm"
-                    className="bg-secondary-500 hover:bg-secondary-600 text-white font-semibold shadow-md hover:shadow-lg transition-all"
                     leftIcon={<PlusIcon className="w-4 h-4" />}
                   >
                     Add Terminal
@@ -1071,16 +1067,16 @@ export default function Admin() {
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap text-right">
                               <div className="flex items-center justify-end gap-1">
-                                <button
+                                <Button
                                   title="Generate pairing code"
                                   aria-label="Generate pairing code"
                                   disabled={generatingPairingCodeFor === t.terminal_id}
                                   onClick={() => handleGeneratePairingCode(t)}
-                                  className="p-1.5 rounded-lg text-secondary-500 hover:text-secondary-700 hover:bg-secondary-50 transition-colors disabled:opacity-50"
+                                  variant="ghost" size="sm" iconOnly
                                 >
                                   <KeyIcon className="w-4 h-4" />
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                   title="Edit"
                                   aria-label="Edit"
                                   onClick={() => {
@@ -1089,18 +1085,18 @@ export default function Admin() {
                                     setTerminalFormErrors({});
                                     setShowTerminalModal(true);
                                   }}
-                                  className="p-1.5 rounded-lg text-gray-500 hover:text-gray-800 hover:bg-gray-100 transition-colors"
+                                  variant="ghost" size="sm" iconOnly
                                 >
                                   <PencilIcon className="w-4 h-4" />
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                   title="Delete"
                                   aria-label="Delete"
                                   onClick={() => handleTerminalDelete(t)}
-                                  className="p-1.5 rounded-lg text-red-600 hover:text-red-800 hover:bg-red-50 transition-colors"
+                                  variant="danger-quiet" size="sm" iconOnly
                                 >
                                   <TrashIcon className="w-4 h-4" />
-                                </button>
+                                </Button>
                               </div>
                             </td>
                           </tr>
@@ -1212,7 +1208,6 @@ export default function Admin() {
                         <Button
                           onClick={() => setShowActivationModal(true)}
                           size="sm"
-                          className="bg-secondary-500 hover:bg-secondary-600 text-white"
                           leftIcon={<KeyIcon className="w-4 h-4" />}
                         >
                           Activate License
@@ -1323,7 +1318,6 @@ export default function Admin() {
                           {licenseStatus.isTrial && (
                             <Button
                               onClick={() => setShowActivationModal(true)}
-                              className="bg-secondary-500 hover:bg-secondary-600 text-white"
                               leftIcon={<KeyIcon className="w-5 h-5" />}
                             >
                               Upgrade to Yearly Subscription
@@ -1332,7 +1326,6 @@ export default function Admin() {
                           {!licenseStatus.isTrial && licenseStatus.isExpired && (
                             <Button
                               onClick={() => setShowActivationModal(true)}
-                              className="bg-secondary-500 hover:bg-secondary-600 text-white"
                               leftIcon={<KeyIcon className="w-5 h-5" />}
                             >
                               Renew License
@@ -1412,12 +1405,11 @@ export default function Admin() {
                                 </div>
                                 <Button
                                   type="button"
-                                  variant="outline"
+                                  variant="danger-quiet"
                                   size="sm"
                                   disabled={revokingSessionId === session.sessionId}
                                   onClick={() => handleRevokeSession(session.sessionId)}
                                   leftIcon={<XCircleIcon className="w-4 h-4" />}
-                                  className="text-red-600 border-red-200 hover:bg-red-50"
                                 >
                                   {revokingSessionId === session.sessionId ? 'Signing out…' : 'Sign out'}
                                 </Button>

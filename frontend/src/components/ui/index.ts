@@ -1,4 +1,5 @@
 export { default as Button } from './Button';
+export { default as Switch } from './Switch';
 export { default as Badge } from './Badge';
 export { default as Card } from './Card';
 export { CardHeader, CardTitle, CardContent, CardFooter } from './Card';

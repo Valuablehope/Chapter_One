@@ -480,18 +480,18 @@ export default function ScalesTab() {
                           >
                             {t('admin.scales.sync')}
                           </Button>
-                          <button
+                          <Button
                             onClick={() => openEditDevice(device)}
-                            className="p-1.5 text-gray-400 hover:text-secondary-600 rounded-lg hover:bg-secondary-50"
+                            variant="ghost" size="sm" iconOnly title={t('admin.users.edit')} aria-label={t('admin.users.edit')}
                           >
                             <PencilIcon className="w-4 h-4" />
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             onClick={() => deleteDevice(device)}
-                            className="p-1.5 text-gray-400 hover:text-error-600 rounded-lg hover:bg-error-50"
+                            variant="danger-quiet" size="sm" iconOnly title={t('admin.users.delete')} aria-label={t('admin.users.delete')}
                           >
                             <TrashIcon className="w-4 h-4" />
-                          </button>
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -552,26 +552,26 @@ export default function ScalesTab() {
                       {t(`admin.scales.value_type_${format.value_type}`)} ÷ {Number(format.value_divisor)}
                     </td>
                     <td className="py-2 pr-3">
-                      <button onClick={() => toggleFormatActive(format)}>
+                      <Button variant="ghost" size="xs" className="rounded-full p-0" onClick={() => toggleFormatActive(format)}>
                         <Badge variant={format.is_active ? 'success' : 'gray'}>
                           {format.is_active ? t('admin.scales.active') : t('admin.scales.inactive')}
                         </Badge>
-                      </button>
+                      </Button>
                     </td>
                     <td className="py-2">
                       <div className="flex items-center justify-end gap-1">
-                        <button
+                        <Button
                           onClick={() => openEditFormat(format)}
-                          className="p-1.5 text-gray-400 hover:text-secondary-600 rounded-lg hover:bg-secondary-50"
+                          variant="ghost" size="sm" iconOnly title={t('admin.users.edit')} aria-label={t('admin.users.edit')}
                         >
                           <PencilIcon className="w-4 h-4" />
-                        </button>
-                        <button
+                        </Button>
+                        <Button
                           onClick={() => deleteFormat(format)}
-                          className="p-1.5 text-gray-400 hover:text-error-600 rounded-lg hover:bg-error-50"
+                          variant="danger-quiet" size="sm" iconOnly title={t('admin.users.delete')} aria-label={t('admin.users.delete')}
                         >
                           <TrashIcon className="w-4 h-4" />
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -658,7 +658,7 @@ export default function ScalesTab() {
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowDeviceModal(false)}>
+            <Button variant="outline" size="sm" onClick={() => setShowDeviceModal(false)}>
               {t('admin.scales.cancel')}
             </Button>
             <Button size="sm" isLoading={savingDevice} onClick={saveDevice}>
@@ -798,7 +798,7 @@ export default function ScalesTab() {
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setShowFormatModal(false)}>
+            <Button variant="outline" size="sm" onClick={() => setShowFormatModal(false)}>
               {t('admin.scales.cancel')}
             </Button>
             <Button size="sm" isLoading={savingFormat} onClick={saveFormat}>

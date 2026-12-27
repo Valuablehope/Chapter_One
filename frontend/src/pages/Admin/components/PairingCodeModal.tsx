@@ -66,13 +66,15 @@ export default function PairingCodeModal({ isOpen, onClose, terminal, code, expi
             <KeyIcon className="w-5 h-5 text-secondary-500" />
             <span className="text-3xl font-mono font-bold tracking-widest text-gray-900">{code}</span>
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             onClick={handleCopy}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-secondary-600 hover:text-secondary-700"
+            leftIcon={copied ? <CheckIcon className="w-3.5 h-3.5" /> : <ClipboardDocumentIcon className="w-3.5 h-3.5" />}
+            className="mt-3"
           >
-            {copied ? <CheckIcon className="w-3.5 h-3.5" /> : <ClipboardDocumentIcon className="w-3.5 h-3.5" />}
             {copied ? 'Copied' : 'Copy code'}
-          </button>
+          </Button>
         </div>
 
         <p className={`text-xs font-semibold ${countdown === 'Expired' ? 'text-red-500' : 'text-gray-400'}`}>
