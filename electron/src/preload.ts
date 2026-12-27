@@ -6,6 +6,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getVersion: () => ipcRenderer.invoke('app:getVersion'),
   installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
   getUpdateStatus: () => ipcRenderer.invoke('app:getUpdateStatus'),
+  checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
+  getAutoUpdate: () => ipcRenderer.invoke('app:getAutoUpdate'),
+  setAutoUpdate: (on: boolean) => ipcRenderer.invoke('app:setAutoUpdate', on),
   getPlatform: () => ipcRenderer.invoke('app:getPlatform'),
   log: (level: string, message: string) => ipcRenderer.send('app:log', { level, message }),
   openLogs: () => ipcRenderer.invoke('app:openLogs'),
@@ -57,6 +60,9 @@ declare global {
       getVersion: () => Promise<string>;
       installUpdate: () => Promise<void>;
       getUpdateStatus: () => Promise<{status: string, percent?: number, version?: string, error?: string, backupPath?: string}>;
+      checkForUpdates: () => Promise<void>;
+      getAutoUpdate: () => Promise<boolean>;
+      setAutoUpdate: (on: boolean) => Promise<boolean>;
       getPlatform: () => Promise<string>;
       log: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void;
       openLogs: () => Promise<{ success: boolean; error?: string }>;

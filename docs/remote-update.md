@@ -87,6 +87,23 @@ DEVELOPER MACHINE                        GITHUB                      CLIENT MACH
 
 ---
 
+## Rules added after 4.1.0
+
+- **Two installers per release.** `Chapter One POS Setup x.y.z.exe` is what tills
+  download as an update. `Chapter-One-POS-Full-Setup-x.y.z.exe` also contains
+  PostgreSQL and is for **new PCs**. `npm run build:win` builds the full one.
+- **Nothing is published unless the tests pass.** `npm run test:db` upgrades databases
+  as 4.0.6, 4.0.9 and 4.1.0 left them, on a throwaway PostgreSQL server, and compares
+  the result with a new install. Run it before every release that adds a migration.
+- **Databases without a `migrations` history** (before 4.1.0) are checked for what they
+  really contain (`backend/src/scripts/legacyMigrations.ts`). Missing steps are run.
+- **Product images** are copied out of the old install folder by `nsis/installer.nsh`
+  before the old version is removed. Uninstalling keeps settings and images.
+- **Automatic updates** can be turned off per till in Admin → Tools Desk → App Updates
+  (`update-settings.json` in the app's data folder). Installing always needs a click.
+
+---
+
 ## Part A — Developer: Releasing a New Version
 
 ### Step 1 — Add any new database migrations
@@ -662,10 +679,10 @@ The app shows "Database Migration Failed" and exits. Steps to recover:
 
 1. Locate the backup on the Desktop:
    `chapter_one_backup_YYYY-MM-DD_HH-MM-SS.sql`
-2. Restore the backup:
-   ```bash
-   psql -h <DB_HOST> -U <DB_USER> -d <DB_NAME> -f chapter_one_backup_....sql
-   ```
+2. The app normally puts this backup back by itself ("Update Rolled Back") and keeps
+   the replaced database as `<name>_before_restore`. If it could not, the current
+   database is unchanged. Close every till first. Then load the backup into a **new,
+   empty** database and rename it. Do not load it over the existing one.
 3. Roll back to the previous installer if available, or fix the failing SQL migration
    file, re-run CI to publish a patched release, and re-update.
 4. The failing migration filename is logged in:

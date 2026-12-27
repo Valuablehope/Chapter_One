@@ -6,6 +6,9 @@ declare global {
       getVersion: () => Promise<string>;
       installUpdate?: () => Promise<void>;
       getUpdateStatus?: () => Promise<{status: string, percent?: number, version?: string, error?: string}>;
+      checkForUpdates?: () => Promise<void>;
+      getAutoUpdate?: () => Promise<boolean>;
+      setAutoUpdate?: (on: boolean) => Promise<boolean>;
       getPlatform: () => Promise<string>;
       log: (level: 'info' | 'warn' | 'error' | 'debug', message: string) => void;
       openLogs: () => Promise<{ success: boolean; error?: string }>;

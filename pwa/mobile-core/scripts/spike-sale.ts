@@ -24,6 +24,7 @@ async function main() {
   const dbModule = require.resolve(path.join(repo, 'backend/src/config/database.ts'));
   require.cache[dbModule] = { id: dbModule, filename: dbModule, loaded: true, exports: { pool, default: pool } } as any;
 
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
   const { SaleModel } = require(path.join(repo, 'backend/src/models/SaleModel.ts'));
 
   // Seed

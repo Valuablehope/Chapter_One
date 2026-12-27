@@ -10,19 +10,21 @@ import {
   KeyIcon,
   PrinterIcon,
   CreditCardIcon,
+  ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 import Card from '../../../components/ui/Card';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import EmptyState from '../../../components/ui/EmptyState';
 import EftposSettings from '../../../components/eftpos/EftposSettings';
+import UpdateSettings from '../../../components/updates/UpdateSettings';
 import { productService, Product } from '../../../services/productService';
 import { terminalService, SelfTerminal } from '../../../services/terminalService';
 import { storeService } from '../../../services/storeService';
 import { useLocalPrinterPreference } from '../../../hooks/useLocalPrinterPreference';
 import { useTranslation } from '../../../i18n/I18nContext';
 
-type ToolKey = 'reactivate_product' | 'this_terminal' | 'linkly';
+type ToolKey = 'reactivate_product' | 'this_terminal' | 'linkly' | 'updates';
 
 export default function ToolsDeskTab() {
   const { t } = useTranslation();
@@ -84,6 +86,23 @@ export default function ToolsDeskTab() {
                 </div>
               </Card>
             </button>
+
+            <button
+              onClick={() => setActiveTool('updates')}
+              className="text-left"
+            >
+              <Card className="h-full border-2 border-gray-100 hover:border-secondary-300 hover:shadow-md transition-all">
+                <div className="p-4 flex items-start gap-3">
+                  <div className="p-2 bg-secondary-50 rounded-lg text-secondary-500 flex-shrink-0">
+                    <ArrowDownTrayIcon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.updates.title')}</div>
+                    <div className="text-xs text-gray-500 mt-1">{t('admin.tools_desk.tools.updates.description')}</div>
+                  </div>
+                </div>
+              </Card>
+            </button>
           </div>
         </>
       )}
@@ -112,6 +131,27 @@ export default function ToolsDeskTab() {
                 <h3 className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.linkly.title')}</h3>
               </div>
               <EftposSettings />
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {activeTool === 'updates' && (
+        <div>
+          <button
+            onClick={() => setActiveTool(null)}
+            className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 hover:text-secondary-500 mb-3"
+          >
+            <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
+            {t('admin.tools_desk.back')}
+          </button>
+          <Card className="border-2 border-gray-100 shadow-md">
+            <div className="p-4 space-y-4">
+              <div className="flex items-center gap-2">
+                <ArrowDownTrayIcon className="w-4 h-4 text-secondary-500" />
+                <h3 className="text-sm font-bold text-gray-900">{t('admin.tools_desk.tools.updates.title')}</h3>
+              </div>
+              <UpdateSettings />
             </div>
           </Card>
         </div>

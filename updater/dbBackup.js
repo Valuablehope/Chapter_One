@@ -3,38 +3,34 @@ const fs = require('fs');
 const path = require('path');
 const logger = require('../config/logger');
 
-// Search common Windows PostgreSQL installation paths for a named binary
-// (pg_dump.exe, psql.exe). Newest version is preferred so we get the most
-// capable tooling.
-function findPgBinary(binaryName) {
+// Finds a PostgreSQL program (pg_dump.exe, psql.exe) in the usual Windows
+// folders, newest version first: [{ major, file }].
+function findPgBinaries(binaryName) {
+  const found = [];
   const programFileDirs = [
     process.env['ProgramFiles'] || 'C:\\Program Files',
     process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
   ];
-
   for (const base of programFileDirs) {
     const pgRoot = path.join(base, 'PostgreSQL');
     if (!fs.existsSync(pgRoot)) continue;
-
-    const versions = fs.readdirSync(pgRoot)
-      .filter(v => /^\d/.test(v))
-      .sort((a, b) => parseFloat(b) - parseFloat(a)); // newest first
-
-    for (const version of versions) {
-      const candidate = path.join(pgRoot, version, 'bin', binaryName);
-      if (fs.existsSync(candidate)) return candidate;
+    for (const version of fs.readdirSync(pgRoot)) {
+      const file = path.join(pgRoot, version, 'bin', binaryName);
+      if (/^\d/.test(version) && fs.existsSync(file)) found.push({ major: parseInt(version, 10), file });
     }
   }
-
-  return null;
-}
-
-function findPgDump() {
-  return findPgBinary('pg_dump.exe');
+  return found.sort((a, b) => b.major - a.major);
 }
 
 function findPsql() {
-  return findPgBinary('psql.exe');
+  return findPgBinaries('psql.exe')[0]?.file ?? null;
+}
+
+// pg_dump must be at least as new as the server, and a dump made by a newer
+// one can hold settings the server rejects on restore. So take the closest.
+function choosePgDump(binaries, serverMajor) {
+  if (!serverMajor) return binaries[0]?.file ?? null;
+  return binaries.filter((b) => b.major >= serverMajor).pop()?.file ?? null;
 }
 
 // Resolves connection details from a dbConfig object, preferring individual
@@ -84,15 +80,6 @@ function buildTimestamp() {
 async function createBackup(dbConfig, desktopPath, timestamp) {
   logger.info('Starting pre-update database backup...');
 
-  const pgDump = findPgDump();
-  if (!pgDump) {
-    const msg = 'pg_dump not found in any PostgreSQL installation directory. Backup skipped — update will proceed without a backup.';
-    logger.warn(msg);
-    return { success: false, error: msg };
-  }
-
-  logger.info(`Using pg_dump: ${pgDump}`);
-
   const { host, port, user, password, database } = resolveConnection(dbConfig);
 
   if (!database) {
@@ -100,6 +87,18 @@ async function createBackup(dbConfig, desktopPath, timestamp) {
     logger.warn(msg);
     return { success: false, error: msg };
   }
+
+  const psql = findPsql();
+  const serverMajor = psql ? await getServerMajor(psql, { host, port, user, password, database }) : null;
+  const pgDump = choosePgDump(findPgBinaries('pg_dump.exe'), serverMajor);
+  if (!pgDump) {
+    const msg = serverMajor
+      ? `No pg_dump for PostgreSQL ${serverMajor} or newer was found on this computer.`
+      : 'pg_dump was not found in any PostgreSQL installation directory.';
+    logger.warn(msg);
+    return { success: false, error: msg };
+  }
+  logger.info(`Using pg_dump: ${pgDump}`);
 
   const fileName = `chapter_one_backup_${timestamp || buildTimestamp()}.sql`;
   const backupPath = path.join(desktopPath, fileName);
@@ -117,11 +116,14 @@ async function createBackup(dbConfig, desktopPath, timestamp) {
   const env = { ...process.env, PGPASSWORD: password };
 
   return new Promise((resolve) => {
-    execFile(pgDump, args, { env, timeout: 120_000 }, (err, _stdout, stderr) => {
+    execFile(pgDump, args, { env, timeout: 900_000 }, (err, _stdout, stderr) => {
       if (err) {
         const detail = stderr ? stderr.trim() : err.message;
         logger.error(`Backup failed: ${detail}`);
         resolve({ success: false, error: detail });
+      } else if (!isCompleteDump(backupPath)) {
+        logger.error(`Backup file is incomplete: ${backupPath}`);
+        resolve({ success: false, error: 'The backup file is incomplete.' });
       } else {
         logger.info(`Backup created successfully at: ${backupPath}`);
         resolve({ success: true, backupPath });
@@ -130,73 +132,108 @@ async function createBackup(dbConfig, desktopPath, timestamp) {
   });
 }
 
-function runPsql(psql, host, port, user, password, targetDatabase, extraArgs, timeoutMs) {
-  const args = ['-h', host, '-p', port, '-U', user, '-d', targetDatabase, '--no-password', ...extraArgs];
-  const env = { ...process.env, PGPASSWORD: password };
+function runPsql(psql, conn, args, timeoutMs) {
+  const base = ['-X', '-h', conn.host, '-p', conn.port, '-U', conn.user, '-d', conn.database, '--no-password', '-v', 'ON_ERROR_STOP=1'];
+  const env = { ...process.env, PGPASSWORD: conn.password };
   return new Promise((resolve) => {
-    execFile(psql, args, { env, timeout: timeoutMs }, (err, _stdout, stderr) => {
+    execFile(psql, [...base, ...args], { env, timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) resolve({ success: false, error: stderr ? stderr.trim() : err.message });
-      else resolve({ success: true });
+      else resolve({ success: true, output: stdout.trim() });
     });
   });
 }
 
+async function getServerMajor(psql, conn) {
+  const res = await runPsql(psql, conn, ['-At', '-c', 'SHOW server_version_num'], 30_000);
+  return res.success ? Math.floor(Number(res.output) / 10000) || null : null;
+}
+
+// pg_dump writes this line last, so a cut-off file (full disk, killed process) lacks it.
+function isCompleteDump(file) {
+  const size = fs.statSync(file).size;
+  const tail = Buffer.alloc(Math.min(size, 1024));
+  const fd = fs.openSync(file, 'r');
+  try {
+    fs.readSync(fd, tail, 0, tail.length, size - tail.length);
+  } finally {
+    fs.closeSync(fd);
+  }
+  return tail.toString('utf8').includes('PostgreSQL database dump complete');
+}
+
+const quoteIdent = (name) => `"${name.replace(/"/g, '""')}"`;
+
+// PostgreSQL cuts names at 63 bytes, so keep room for the suffix.
+const siblingName = (database, suffix) => `${Buffer.from(database).subarray(0, 45).toString('utf8')}${suffix}`;
+
 /**
- * Restores a plain-SQL pg_dump backup (as produced by createBackup). This is
- * called automatically right after a migration failure to roll the database
- * back to exactly the state captured just before that update's migration run
- * started — restoring "on top of" the current schema is unreliable (the dump's
- * CREATE TABLE/ALTER statements would collide with objects that already
- * exist), so this drops and recreates the database first, matching the same
- * approach upgrade-toolkit/src/rollback/rollback.ts already uses. Only ever
- * runs before the backend server has started (see main.ts's startup order),
- * so there are no other open connections to the database to worry about.
- * Returns { success, error? }.
+ * Restores a backup made by createBackup, after a failed update.
+ *
+ * The backup is loaded into a new database first. Only when that worked do the
+ * two swap names, in one step, so there is a complete database at every moment.
+ * The replaced one is kept as "<name>_before_restore" (only the latest).
+ *
+ * Another till still connected makes the swap fail and changes nothing: it may
+ * have made sales since the backup, and restoring would lose them.
+ *
+ * Returns { success, error? }. On failure the current database is untouched.
  *
  * @param {object} dbConfig  Same shape as createBackup's dbConfig.
  * @param {string} backupFilePath  Absolute path to the .sql dump to restore.
  */
 async function restoreBackup(dbConfig, backupFilePath) {
   logger.warn(`Starting automatic database restore from: ${backupFilePath}`);
+  const fail = (error) => {
+    logger.error(`Restore failed: ${error}`);
+    return { success: false, error };
+  };
 
-  if (!fs.existsSync(backupFilePath)) {
-    const msg = `Backup file not found: ${backupFilePath}`;
-    logger.error(msg);
-    return { success: false, error: msg };
-  }
-
+  if (!fs.existsSync(backupFilePath)) return fail(`Backup file not found: ${backupFilePath}`);
+  if (!isCompleteDump(backupFilePath)) return fail('The backup file is incomplete.');
   const psql = findPsql();
-  if (!psql) {
-    const msg = 'psql not found in any PostgreSQL installation directory. Cannot restore automatically.';
-    logger.error(msg);
-    return { success: false, error: msg };
+  if (!psql) return fail('psql not found in any PostgreSQL installation directory.');
+  const conn = resolveConnection(dbConfig);
+  if (!conn.database) return fail('Database name could not be determined from config.');
+
+  const admin = { ...conn, database: 'postgres' };
+  const current = quoteIdent(conn.database);
+  const incomingName = siblingName(conn.database, '_restoring');
+  const incoming = quoteIdent(incomingName);
+  const replaced = quoteIdent(siblingName(conn.database, '_before_restore'));
+
+  const cleared = await runPsql(psql, admin, ['-c', `DROP DATABASE IF EXISTS ${incoming}`], 60_000);
+  if (!cleared.success) return fail(cleared.error);
+  // Same encoding and language rules as the original.
+  const created = await runPsql(psql, admin, ['-At', '-c',
+    `SELECT format('CREATE DATABASE %I TEMPLATE template0 ENCODING %L LC_COLLATE %L LC_CTYPE %L', '${incomingName.replace(/'/g, "''")}',
+       pg_encoding_to_char(encoding), datcollate, datctype) FROM pg_database WHERE datname = '${conn.database.replace(/'/g, "''")}'`], 30_000);
+  if (!created.success || !created.output) return fail(created.error || 'The current database was not found.');
+  const made = await runPsql(psql, admin, ['-c', created.output], 60_000);
+  if (!made.success) return fail(made.error);
+
+  const loaded = await runPsql(psql, { ...conn, database: incomingName }, ['-q', '-f', backupFilePath], 1_800_000);
+  if (!loaded.success) {
+    await runPsql(psql, admin, ['-c', `DROP DATABASE IF EXISTS ${incoming}`], 60_000);
+    return fail(`The backup could not be loaded: ${loaded.error}`);
   }
 
-  const { host, port, user, password, database } = resolveConnection(dbConfig);
-  if (!database) {
-    const msg = 'Database name could not be determined from config. Restore skipped.';
-    logger.error(msg);
-    return { success: false, error: msg };
+  const inUse = await runPsql(psql, admin, ['-At', '-c',
+    `SELECT count(*) FROM pg_stat_activity WHERE datname = '${conn.database.replace(/'/g, "''")}'`], 30_000);
+  if (!inUse.success || inUse.output !== '0') {
+    await runPsql(psql, admin, ['-c', `DROP DATABASE IF EXISTS ${incoming}`], 60_000);
+    return fail(inUse.error || 'Another till or program is still using the database.');
   }
-
-  logger.warn(`Dropping and recreating database "${database}" so the backup restores cleanly...`);
-  const dropResult = await runPsql(psql, host, port, user, password, 'postgres', ['-v', 'ON_ERROR_STOP=1', '-c', `DROP DATABASE IF EXISTS "${database}"`], 60_000);
-  if (!dropResult.success) {
-    return { success: false, error: `Could not drop database for restore: ${dropResult.error}` };
-  }
-
-  const createResult = await runPsql(psql, host, port, user, password, 'postgres', ['-v', 'ON_ERROR_STOP=1', '-c', `CREATE DATABASE "${database}"`], 60_000);
-  if (!createResult.success) {
-    return { success: false, error: `Could not recreate database for restore: ${createResult.error}` };
-  }
-
-  const restoreResult = await runPsql(psql, host, port, user, password, database, ['-v', 'ON_ERROR_STOP=1', '-f', backupFilePath], 300_000);
-  if (!restoreResult.success) {
-    return { success: false, error: `Database was recreated empty but restoring the dump failed: ${restoreResult.error}` };
+  const old = await runPsql(psql, admin, ['-c', `DROP DATABASE IF EXISTS ${replaced}`], 60_000);
+  const swapped = old.success
+    ? await runPsql(psql, admin, ['-c', `BEGIN; ALTER DATABASE ${current} RENAME TO ${replaced}; ALTER DATABASE ${incoming} RENAME TO ${current}; COMMIT;`], 60_000)
+    : old;
+  if (!swapped.success) {
+    await runPsql(psql, admin, ['-c', `DROP DATABASE IF EXISTS ${incoming}`], 60_000);
+    return fail(`The restored database could not be put in place: ${swapped.error}`);
   }
 
   logger.info(`Database restored successfully from: ${backupFilePath}`);
   return { success: true };
 }
 
-module.exports = { createBackup, restoreBackup, buildTimestamp };
+module.exports = { createBackup, restoreBackup, buildTimestamp, choosePgDump };

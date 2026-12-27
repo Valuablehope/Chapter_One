@@ -275,6 +275,8 @@ export default function LoginScreen() {
                 updateStatus === 'checking'   ? 'Checking for updates...' :
                 updateStatus === 'downloading' ? `Downloading Update... ${updatePercent}%` :
                 updateStatus === 'error'       ? `Version ${appVersion} (Update Check Failed)` :
+                updateStatus === 'offline'     ? `Version ${appVersion} (Offline)` :
+                updateStatus === 'off'         ? `Version ${appVersion} (Automatic Updates Off)` :
                 `Version ${appVersion} (Up to Date)`;
 
               return (
@@ -520,6 +522,7 @@ export default function LoginScreen() {
                     {updateStatus === 'checking' ? 'Checking for updates...' :
                      updateStatus === 'downloading' ? `Downloading Update... ${updatePercent}%` :
                      updateStatus === 'error' ? <>Version {appVersion} &nbsp;<span style={{ fontSize: '10px', color: '#ef4444' }}>(Check Failed)</span></> :
+                     updateStatus === 'offline' || updateStatus === 'off' ? <>Version {appVersion} &nbsp;<span style={{ fontSize: '10px', opacity: 0.7 }}>({updateStatus === 'off' ? 'Automatic Updates Off' : 'Offline'})</span></> :
                      <>Version {appVersion} &nbsp;<span style={{ fontSize: '10px', opacity: 0.7 }}>(Up to Date)</span></>}
                   </span>
                 )}

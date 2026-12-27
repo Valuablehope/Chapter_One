@@ -44,6 +44,10 @@ export const en = {
         linkly: {
           title: "Linkly Card Payments",
           description: "Turn card terminal payments on or off for this till, and test the connection."
+        },
+        updates: {
+          title: "App Updates",
+          description: "Turn automatic updates on or off on this till, or check for a new version."
         }
       },
       reactivate: {
@@ -251,6 +255,34 @@ export const en = {
       edit_menu: "Edit Menu",
       create_menu: "Create Menu",
       cancel: "Cancel"
+    }
+  },
+  updates: {
+    switch: "Automatic updates",
+    on: "New versions are downloaded automatically. Someone still has to click install.",
+    off: "This till only looks for a new version when you check here.",
+    on_toast: "Automatic updates are on",
+    off_toast: "Automatic updates are off",
+    load_failed: "Could not load the update settings",
+    save_failed: "Could not save. Please try again.",
+    loading: "Loading...",
+    desktop_only: "Updates can only be managed in the desktop app on a till.",
+    current: "Current version: {{version}}",
+    check: "Check for updates",
+    install: "Install update",
+    confirm_install: "The app will close, back up the database and install the update. Finish any open sale first. Continue?",
+    till_only: "This applies to this till only.",
+    status: {
+      checking: "Checking for updates...",
+      downloading: "Downloading the update: {{percent}}%",
+      ready: "Version {{version}} is ready to install.",
+      up_to_date: "You have the latest version.",
+      off: "Not checked. Automatic updates are off.",
+      offline: "No internet connection.",
+      error: "The update check failed. Please try again later.",
+      backing_up: "Backing up the database...",
+      backup_done: "Backup done. Installing...",
+      backup_skipped: "Installing. The app tries the backup again when it restarts."
     }
   },
   eftpos: {

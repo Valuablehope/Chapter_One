@@ -203,26 +203,41 @@ CREATE OR REPLACE VIEW catalog AS
      LEFT JOIN product_books pb ON pb.product_id = p.product_id;
 
 -- 6. Essential Triggers (for updated_at)
+-- Repeatable, because old databases can have only some of these tables.
+CREATE OR REPLACE FUNCTION update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = CURRENT_TIMESTAMP;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_books_updated_at ON books;
 CREATE TRIGGER trg_books_updated_at 
 BEFORE UPDATE ON books 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS trg_suppliers_updated_at ON suppliers;
 CREATE TRIGGER trg_suppliers_updated_at 
 BEFORE UPDATE ON suppliers 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS trg_purchase_orders_updated_at ON purchase_orders;
 CREATE TRIGGER trg_purchase_orders_updated_at 
 BEFORE UPDATE ON purchase_orders 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS trg_licenses_updated_at ON licenses;
 CREATE TRIGGER trg_licenses_updated_at 
 BEFORE UPDATE ON licenses 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS trg_notification_prefs_updated_at ON notification_prefs;
 CREATE TRIGGER trg_notification_prefs_updated_at 
 BEFORE UPDATE ON notification_prefs 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
+DROP TRIGGER IF EXISTS trg_analytics_settings_updated_at ON analytics_settings;
 CREATE TRIGGER trg_analytics_settings_updated_at 
 BEFORE UPDATE ON analytics_settings 
 FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

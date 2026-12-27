@@ -1,5 +1,8 @@
 const { autoUpdater } = require('electron-updater');
 const logger = require('../config/logger');
+const { createUpdateSettings } = require('./updateSettings');
+
+const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
 let mainWindowRef = null;
 let lastStatus = { status: 'checking' };
@@ -12,6 +15,50 @@ function emitStatus(status, payload = {}) {
   if (mainWindowRef && !mainWindowRef.isDestroyed()) {
     mainWindowRef.webContents.send('updater:status', lastStatus);
   }
+}
+
+function settings() {
+  return createUpdateSettings(require('electron').app.getPath('userData'));
+}
+
+/** Checks GitHub and downloads a newer version if there is one. Installing always needs a click. */
+async function check() {
+  const { app } = require('electron');
+  if (!app.isPackaged) {
+    logger.info('Skipping update check: application is running in development mode.');
+    emitStatus('up-to-date', { version: app.getVersion() });
+    return;
+  }
+  // Already downloaded or being installed: a new check would hide the install button.
+  if (['ready', 'backing-up', 'backup-done', 'backup-skipped'].includes(lastStatus.status)) return;
+  try {
+    if (await checkInternetConnection()) {
+      emitStatus('checking');
+      await autoUpdater.checkForUpdates();
+    } else {
+      logger.warn('Skipping update check: no active internet connection.');
+      emitStatus('offline');
+    }
+  } catch (err) {
+    logger.error('Failed to trigger update check.', { error: err.message });
+    emitStatus('error', { error: err.message });
+  }
+}
+
+async function automaticCheck() {
+  if (settings().isAutoUpdateOn()) await check();
+  else if (['checking', 'up-to-date'].includes(lastStatus.status)) emitStatus('off');
+}
+
+function getAutoUpdate() {
+  return settings().isAutoUpdateOn();
+}
+
+function setAutoUpdate(on) {
+  settings().setAutoUpdate(on);
+  logger.info(`Automatic updates turned ${on ? 'on' : 'off'} on this till.`);
+  automaticCheck();
+  return settings().isAutoUpdateOn();
 }
 
 function getLastStatus() {
@@ -67,33 +114,8 @@ async function init(mainWindow, dbConfig, desktopPath, uploadsDirs = []) {
     emitStatus('error', { error: err.message });
   });
 
-  try {
-    const { app } = require('electron');
-    if (!app.isPackaged) {
-      logger.info('Skipping update check: application is running in development mode.');
-      emitStatus('up-to-date', { version: app.getVersion() });
-      return;
-    }
-
-    const isOnline = await checkInternetConnection();
-    if (isOnline) {
-      logger.info('Internet connection verified. Initiating background checkForUpdates.');
-      await autoUpdater.checkForUpdates();
-    } else {
-      logger.warn('Skipping update check: no active internet connection.');
-    }
-  } catch (err) {
-    logger.error('Failed to trigger update check.', { error: err.message });
-    emitStatus('error', { error: err.message });
-  }
-
-  setInterval(async () => {
-    if (!require('electron').app.isPackaged) return;
-    const online = await checkInternetConnection();
-    if (online) {
-      autoUpdater.checkForUpdates().catch(e => logger.error('Interval update check failed.', e));
-    }
-  }, 6 * 60 * 60 * 1000);
+  setInterval(automaticCheck, CHECK_EVERY_MS);
+  await automaticCheck();
 }
 
 /**
@@ -152,4 +174,4 @@ function checkInternetConnection() {
   });
 }
 
-module.exports = { init, backupAndInstall, getLastStatus };
+module.exports = { init, backupAndInstall, getLastStatus, check, getAutoUpdate, setAutoUpdate };

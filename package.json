@@ -20,8 +20,10 @@
     "build:frontend": "cd frontend && npm run build",
     "build:backend": "cd backend && npm run build",
     "build:electron": "cd electron && npm run build",
-    "build:win": "npm install && npm run build && npm run install:backend:prod && npm run prune:backend && npx electron-builder --win --publish never",
-    "release:win": "npm install && npm run build && npm run install:backend:prod && npm run prune:backend && npx electron-builder --win --publish always",
+    "package:prepare": "npm install && npm run build && npm run install:backend:prod && npm run prune:backend",
+    "package:full": "node scripts/check-postgres-installer.js && electron-builder --win --publish never --config electron-builder.full.js",
+    "build:win": "npm run package:prepare && npm run package:full",
+    "release:win": "npm run package:prepare && npm run package:full && electron-builder --win --publish always",
     "dist": "npm run build:win",
     "install:backend:prod": "cd backend && npm install --omit=dev --no-workspaces",
     "prune:backend": "cd backend && npm prune --production --no-workspaces",
@@ -30,7 +32,8 @@
     "type-check": "npm run type-check -w frontend && npm run type-check -w backend && npm run type-check -w electron",
     "install:all": "npm install && cd frontend && npm install && cd ../backend && npm install && cd ../electron && npm install",
     "create-user": "cd backend && npm run create-user",
-    "test": "npm test -w backend"
+    "test": "npm test -w backend",
+    "test:db": "node scripts/test-with-postgres.js"
   },
   "devDependencies": {
     "@types/react": "^18.3.27",
@@ -102,10 +105,6 @@
         ]
       },
       {
-        "from": "installers",
-        "to": "installers"
-      },
-      {
         "from": "database",
         "to": "database"
       }
@@ -131,7 +130,8 @@
       "installerHeaderIcon": "frontend/public/icon.ico",
       "artifactName": "${productName} Setup ${version}.${ext}",
       "shortcutName": "${productName}",
-      "deleteAppDataOnUninstall": true
+      "deleteAppDataOnUninstall": false,
+      "include": "nsis/installer.nsh"
     },
     "publish": {
       "provider": "github",

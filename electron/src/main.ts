@@ -855,10 +855,9 @@ app.whenReady().then(async () => {
             `This update's database migration failed and was automatically rolled back — your data is exactly as it was before the update.\n\n${err.message}\n\nPlease contact support before trying to update again.`
           );
         } else {
-          const dbConfig = extractDbConfig(startupEnv);
           showStartupErrorAndQuit(
-            'Database Migration Failed — Automatic Restore Also Failed',
-            `A database migration could not be applied, and the automatic rollback also failed.\n\n${err.message}\n\nRestore failure: ${restoreResult.error}\n\nTo restore manually, run:\npsql -h ${dbConfig.host} -U ${dbConfig.user} -d ${dbConfig.database} -f "${preMigrationBackupPath}"\n\nBackup file: ${preMigrationBackupPath}\n\nPlease contact support.`
+            'Update Could Not Be Finished',
+            `This update's database change failed, and the backup was not put back.\n\nYour data is still in the database, and there is also a backup file. Please don't delete either.\n\n${err.message}\n\nWhy the backup was not put back: ${restoreResult.error}\n\nBackup file: ${preMigrationBackupPath}\n\nClose the app on every other till, then contact support.`
           );
         }
         return;
@@ -1004,6 +1003,12 @@ ipcMain.handle('app:installUpdate', async () => {
 ipcMain.handle('app:getUpdateStatus', () => {
   return loadUpdateManager().getLastStatus();
 });
+
+ipcMain.handle('app:checkForUpdates', () => loadUpdateManager().check());
+
+ipcMain.handle('app:getAutoUpdate', () => loadUpdateManager().getAutoUpdate());
+
+ipcMain.handle('app:setAutoUpdate', (_event, on: boolean) => loadUpdateManager().setAutoUpdate(on === true));
 
 ipcMain.handle('app:getPlatform', () => {
   return process.platform;

@@ -212,12 +212,13 @@ export function setupIpcHandlers(
         installerPath = path.join(__dirname, '../../installers/postgresql-installer.exe');
       }
 
-      if (!fs.existsSync(installerPath)) {
+      // Update installers leave PostgreSQL out, and a file this small is only a Git LFS placeholder.
+      if (!fs.existsSync(installerPath) || fs.statSync(installerPath).size < 1024 * 1024) {
         if (!app.isPackaged) {
           log.warn(`PostgreSQL installer not found at ${installerPath}. Bypassing installation in development mode.`);
           return { success: true, skipped: true };
         }
-        throw new Error(`PostgreSQL installer not found at ${installerPath}. Please place postgresql-installer.exe in the installers folder.`);
+        throw new Error('This installer does not include PostgreSQL. On a new computer, please use the file named "Chapter-One-POS-Full-Setup".');
       }
 
       log.info(`Running PostgreSQL silent installation from: ${installerPath}`);
