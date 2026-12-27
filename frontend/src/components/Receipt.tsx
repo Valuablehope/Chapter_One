@@ -3,6 +3,7 @@ import { Customer } from '../services/customerService';
 import { CartItem } from '../services/saleService';
 import { useTranslation } from '../i18n/I18nContext';
 import { formatMoney, storeLocale, usesGst } from '../utils/money';
+import { shopTimeZone } from '../utils/timezone';
 import {
   MinimalReceiptHeader,
   MinimalReceiptMeta,
@@ -37,7 +38,7 @@ export default function Receipt({ settings, sale, customer, items }: ReceiptProp
   const formatCurrency = (amount: number) => formatMoney(amount, settings?.currency_code);
 
   const formatDate = (dateString: string) => {
-    const timezone = settings?.timezone || 'UTC';
+    const timezone = shopTimeZone(settings?.timezone);
     try {
       return new Intl.DateTimeFormat(storeLocale(settings?.currency_code), {
         dateStyle: 'medium',

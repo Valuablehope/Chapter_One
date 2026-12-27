@@ -12,6 +12,7 @@ import { CardSaleData, eftposService, errorMessage, newId, toCents, useEftposEna
 import CardCheckout from '../components/eftpos/CardCheckout';
 import RestaurantRefund from '../components/eftpos/RestaurantRefund';
 import { formatMoney, storeLocale, usesGst } from '../utils/money';
+import { shopTimeZone } from '../utils/timezone';
 import { useAuthStore } from '../store/authStore';
 import { gradients, fonts } from '../styles/tokens';
 import { useTranslation } from '../i18n/I18nContext';
@@ -2266,7 +2267,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
       return new Intl.DateTimeFormat(storeLocale(settings?.currency_code), {
         dateStyle: 'medium',
         timeStyle: 'short',
-        timeZone: settings?.timezone || 'UTC',
+        timeZone: shopTimeZone(settings?.timezone),
       }).format(new Date(iso));
     } catch {
       return new Date(iso).toLocaleString();

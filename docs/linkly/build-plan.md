@@ -45,7 +45,7 @@ Everything we could do without Linkly is done (items 1 to 7: branch, app version
 
 In Admin > Stores, set all of these:
 
-- Currency `AUD`, and the right timezone, for example `Australia/Sydney`. A shop that never set it may print Beirut time.
+- Currency `AUD`, and the right timezone, for example `Australia/Sydney`. A shop set up with version 4.1.0 or older may still have Beirut saved: check it.
 - Tax on (prices include tax), rate 10. Give GST-free products a tax rate of 0.
 - The shop's name, address and ABN in the receipt header. A header replaces the default name and address.
 - LBP prices off.

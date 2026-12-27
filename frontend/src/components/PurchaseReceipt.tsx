@@ -3,6 +3,7 @@ import { Supplier } from '../services/supplierService';
 import { PurchaseOrder } from '../services/purchaseService';
 import { receiptPrimaryLine } from '../constants/branding';
 import { useTranslation } from '../i18n/I18nContext';
+import { shopTimeZone } from '../utils/timezone';
 import {
   MinimalReceiptMeta,
   MinimalReceiptLineTable,
@@ -54,7 +55,7 @@ export default function PurchaseReceipt({ settings, purchaseOrder, supplier }: P
   };
 
   const formatDate = (dateString: string) => {
-    const timezone = settings?.timezone || 'UTC';
+    const timezone = shopTimeZone(settings?.timezone);
     try {
       return new Intl.DateTimeFormat('en-US', {
         dateStyle: 'medium',
@@ -93,7 +94,7 @@ export default function PurchaseReceipt({ settings, purchaseOrder, supplier }: P
         year: 'numeric',
         month: 'short',
         day: 'numeric',
-        timeZone: settings?.timezone || undefined,
+        timeZone: shopTimeZone(settings?.timezone),
       }),
     });
   }

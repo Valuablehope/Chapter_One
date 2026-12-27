@@ -2,7 +2,8 @@ import { useState, useCallback, useEffect } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
 import { adminService, Store } from '../../../services/adminService';
 import { logger } from '../../../utils/logger';
-import { DEBOUNCE_DELAY, DEFAULT_PAGE, DEFAULT_PAGE_SIZE, DEFAULT_TIMEZONE, DEFAULT_CURRENCY, DEFAULT_THEME, DEFAULT_PAPER_SIZE, DEFAULT_BACKUP_FREQUENCY, DEFAULT_LOW_STOCK_THRESHOLD } from '../../../config/constants';
+import { computerTimeZone, shopTimeZone } from '../../../utils/timezone';
+import { DEBOUNCE_DELAY, DEFAULT_PAGE, DEFAULT_PAGE_SIZE, DEFAULT_CURRENCY, DEFAULT_THEME, DEFAULT_PAPER_SIZE, DEFAULT_BACKUP_FREQUENCY, DEFAULT_LOW_STOCK_THRESHOLD } from '../../../config/constants';
 import toast from 'react-hot-toast';
 
 export interface StoreFilters {
@@ -45,7 +46,7 @@ const initialFormData: StoreFormData = {
   name: '',
   address: '',
   is_active: true,
-  timezone: DEFAULT_TIMEZONE,
+  timezone: computerTimeZone(),
   currency_code: DEFAULT_CURRENCY,
   tax_inclusive: false,
   theme: DEFAULT_THEME,
@@ -136,7 +137,7 @@ export function useStores(onStoreChange?: () => void) {
       name: store.name || '',
       address: store.address || '',
       is_active: store.is_active ?? true,
-      timezone: store.timezone || DEFAULT_TIMEZONE,
+      timezone: shopTimeZone(store.timezone),
       currency_code: store.currency_code || DEFAULT_CURRENCY,
       tax_inclusive: store.tax_inclusive ?? false,
       theme: store.theme || DEFAULT_THEME,
@@ -202,7 +203,7 @@ export function useStores(onStoreChange?: () => void) {
         code: formData.code.trim(),
         name: formData.name.trim(),
         address: formData.address?.trim() || undefined,
-        timezone: formData.timezone?.trim() || DEFAULT_TIMEZONE,
+        timezone: shopTimeZone(formData.timezone),
         is_active: formData.is_active,
         currency_code: formData.currency_code?.trim() || undefined,
         tax_inclusive: formData.tax_inclusive,

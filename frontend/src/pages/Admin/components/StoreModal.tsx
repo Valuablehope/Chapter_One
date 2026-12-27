@@ -29,6 +29,7 @@ import { useTranslation, Language } from '../../../i18n/I18nContext';
 import { THEMES } from '../../../styles/themes';
 import { useTheme } from '../../../hooks/useTheme';
 import { useFontSize, type FontSizeScale } from '../../../hooks/useFontSize';
+import { computerTimeZone, isTimeZone, shopTimeZone } from '../../../utils/timezone';
 
 export interface StoreFormData {
   code: string;
@@ -90,7 +91,7 @@ const initialFormData: StoreFormData = {
   address: '',
   phone: '',
   is_active: true,
-  timezone: 'UTC',
+  timezone: computerTimeZone(),
   currency_code: 'USD',
   tax_inclusive: false,
   theme: 'classic',
@@ -144,7 +145,7 @@ function storeToFormData(s: Store): StoreFormData {
     address: s.address || '',
     phone: s.phone || '',
     is_active: s.is_active ?? true,
-    timezone: s.timezone || 'UTC',
+    timezone: shopTimeZone(s.timezone),
     currency_code: s.currency_code || 'USD',
     tax_inclusive: s.tax_inclusive ?? false,
     theme: s.theme || 'classic',
@@ -370,6 +371,11 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
       return;
     }
 
+    if (!isTimeZone(shopTimeZone(formData.timezone))) {
+      setActiveTab('regional');
+      return;
+    }
+
     if (formData.pos_module_type === 'restaurant') {
       const rErr = validateRestaurantForm(formData);
       if (Object.keys(rErr).length > 0) {
@@ -385,7 +391,7 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
       name: formData.name.trim(),
       address: formData.address?.trim() || undefined,
       phone: formData.phone?.trim() || undefined,
-      timezone: formData.timezone?.trim() || 'UTC',
+      timezone: shopTimeZone(formData.timezone),
       is_active: formData.is_active,
       currency_code: formData.currency_code?.trim() || undefined,
       tax_inclusive: formData.tax_inclusive,
@@ -621,7 +627,20 @@ function StoreModalComponent({ isOpen, editingStore, onClose, onSaved }: StoreMo
                     className={`${inputCls()} pl-9`}
                   />
                 </div>
-                <p className="mt-1 text-xs text-gray-400">IANA timezone identifier</p>
+                {formData.timezone.trim() && !isTimeZone(formData.timezone.trim()) ? (
+                  <p role="alert" className="mt-1 text-xs text-red-600">Not a known timezone. Example: Australia/Sydney</p>
+                ) : (
+                  <p className="mt-1 text-xs text-gray-400">Used for the time on receipts</p>
+                )}
+                {formData.timezone.trim() !== computerTimeZone() && (
+                  <button
+                    type="button"
+                    onClick={() => set('timezone', computerTimeZone())}
+                    className="mt-1 text-xs font-semibold text-secondary-500 hover:underline"
+                  >
+                    Use this computer's timezone ({computerTimeZone()})
+                  </button>
+                )}
               </div>
             </div>
 

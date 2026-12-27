@@ -264,7 +264,7 @@ export const updateStore = asyncHandler(async (req: Request, res: Response) => {
     name: rawStore.name !== undefined ? rawStore.name : existing.name,
     address: rawStore.address !== undefined ? rawStore.address : existing.address,
     phone: rawStore.phone !== undefined ? rawStore.phone : existing.phone,
-    timezone: rawStore.timezone !== undefined ? rawStore.timezone : existing.timezone ?? 'UTC',
+    timezone: rawStore.timezone !== undefined ? rawStore.timezone : existing.timezone,
     is_active: rawStore.is_active !== undefined ? rawStore.is_active : existing.is_active,
   };
 

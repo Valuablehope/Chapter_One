@@ -12,6 +12,7 @@ import { saleService, Sale } from '../services/saleService';
 import { StoreSettings } from '../services/storeService';
 import Receipt from './Receipt';
 import { formatMoney } from '../utils/money';
+import { shopTimeZone } from '../utils/timezone';
 import Modal from './ui/Modal';
 import Button from './ui/Button';
 import toast from 'react-hot-toast';
@@ -33,7 +34,7 @@ function relativeTime(dateStr: string, timezone?: string): string {
     return new Intl.DateTimeFormat('en-US', {
       month: 'short',
       day: 'numeric',
-      timeZone: timezone ?? 'UTC',
+      timeZone: shopTimeZone(timezone),
     }).format(new Date(dateStr));
   } catch {
     return new Date(dateStr).toLocaleDateString();

@@ -43,8 +43,9 @@ async function initializeStore() {
 
     // 1. Create the store
     const storeRes = await client.query(
-      'INSERT INTO stores (code, name) VALUES ($1, $2) ON CONFLICT (code) DO UPDATE SET name = $2 RETURNING store_id',
-      ['MAIN', storeName]
+      'INSERT INTO stores (code, name, timezone) VALUES ($1, $2, $3) ON CONFLICT (code) DO UPDATE SET name = $2 RETURNING store_id',
+      // The wizard runs on the shop's own computer, so its time zone is the shop's.
+      ['MAIN', storeName, Intl.DateTimeFormat().resolvedOptions().timeZone]
     );
     const storeId = storeRes.rows[0].store_id;
     console.log(`✅ Store created with ID: ${storeId}`);

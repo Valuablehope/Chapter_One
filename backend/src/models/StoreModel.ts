@@ -272,7 +272,7 @@ export class StoreModel extends BaseModel {
       store.name,
       store.address || null,
       store.phone ?? null,
-      store.timezone || 'UTC',
+      store.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
       store.is_active !== undefined ? store.is_active : true,
     ];
     const result = await this.query<Store>(query, values);

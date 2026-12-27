@@ -87,7 +87,6 @@ export const DATETIME_FORMAT = 'YYYY-MM-DD HH:mm:ss';
 export const TIME_FORMAT = 'HH:mm:ss';
 
 // Default values
-export const DEFAULT_TIMEZONE = 'UTC';
 export const DEFAULT_CURRENCY = 'USD';
 export const DEFAULT_THEME = 'classic';
 export const DEFAULT_PAPER_SIZE = '80mm';
