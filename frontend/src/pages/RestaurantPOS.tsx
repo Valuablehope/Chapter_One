@@ -3,11 +3,13 @@ import { storeService } from '../services/storeService';
 import type { StoreSettings } from '../services/storeService';
 import { menuService } from '../services/adminService';
 import type { Menu } from '../services/adminService';
-import { saleService, OfflineError } from '../services/saleService';
+import { saleService, OfflineError, Sale } from '../services/saleService';
 import { productService } from '../services/productService';
 import { customerService } from '../services/customerService';
 import type { Customer } from '../services/customerService';
 import { API_BASE_URL } from '../services/api';
+import { CardSaleData, eftposService, errorMessage, newId, toCents, useEftposEnabled } from '../services/eftposService';
+import CardCheckout from '../components/eftpos/CardCheckout';
 import { useAuthStore } from '../store/authStore';
 import { gradients, fonts } from '../styles/tokens';
 import { useTranslation } from '../i18n/I18nContext';
@@ -86,6 +88,8 @@ interface RestaurantOrder {
   serviceFeeEnabled: boolean;
   serviceFeeRate: number;       // percentage, e.g. 10 = 10%
   notes?: string;
+  /** Identifies this order to the card terminal; set when a card payment starts */
+  saleUid?: string;
 }
 
 interface CompletedOrder {
@@ -101,6 +105,8 @@ interface CompletedOrder {
   items: OrderItem[];
   paymentMethod: 'cash' | 'card' | 'other';
   amountGiven: number;
+  /** Set when the bill was split */
+  payments?: { method: string; amount: number }[];
   grandTotal: number;           // full invoice total (incl. delivery fee)
   subtotal: number;
   taxAmount: number;
@@ -175,6 +181,15 @@ export default function RestaurantPOS() {
   const [cashGivenLBP, setCashGivenLBP] = useState('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isSubmittingCheckout, setIsSubmittingCheckout] = useState(false);
+
+  // Card payments through Linkly. When this is off, the checkout is unchanged.
+  const eftposOn = useEftposEnabled();
+  const [cardPayment, setCardPayment] = useState<{
+    orderKey: string;
+    saleUid: string;
+    paymentId?: string;
+    start?: { sale: CardSaleData; totalCents: number };
+  } | null>(null);
 
   const [completedOrder, setCompletedOrder] = useState<CompletedOrder | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
@@ -824,6 +839,38 @@ export default function RestaurantPOS() {
     setCashGivenLBP('');
     setCheckoutError(null);
     setShowCheckoutModal(true);
+    if (order.saleUid) void resumeCardPayment(selectedKey, order.saleUid);
+  };
+
+  /** Shows the card payment this order already has, so it can't be paid a second time. */
+  const resumeCardPayment = async (orderKey: string, saleUid: string) => {
+    try {
+      if (!(await eftposService.getCart(saleUid)).latest) return;
+      setShowCheckoutModal(false);
+      setCardPayment({ orderKey, saleUid });
+    } catch { /* the backend checks this again before it charges or saves anything */ }
+  };
+
+  const handleCardSaleSaved = (sale: Sale) => {
+    const orderKey = cardPayment?.orderKey;
+    setCardPayment(null);
+    const order = orderKey ? getOrderByKey(orderKey) : null;
+    if (!orderKey || !order) return;
+    if (toCents(Number(sale.grand_total)) !== toCents(computeTotals(order).drawerTotal)) {
+      // Items were added after the card was charged: keep the order, with a new ID for the rest
+      setOrders(prev => ({ ...prev, [orderKey]: { ...prev[orderKey], saleUid: undefined } }));
+      setCheckoutError(`This order changed after the card was charged. Receipt ${sale.receipt_no} covers what was paid. Remove those items before charging the rest.`);
+      setShowCheckoutModal(true);
+      return;
+    }
+    const { total, drawerTotal } = computeTotals(order);
+    const completed = toCompletedOrder(order, 'card', total, sale.created_at, sale.receipt_no);
+    if (sale.payments.length > 1) {
+      completed.payments = sale.payments.map(p => ({ method: p.method, amount: Number(p.amount) }));
+      // A delivery fee kept out of the drawer is paid in cash, as on the other receipts
+      if (total > drawerTotal) completed.payments.push({ method: 'cash', amount: Math.round((total - drawerTotal) * 100) / 100 });
+    }
+    finishOrder(orderKey, completed);
   };
 
   const resolveProductIdForOrderItem = async (orderItem: OrderItem): Promise<string> => {
@@ -835,14 +882,60 @@ export default function RestaurantPOS() {
     );
   };
 
-  const confirmCheckout = async () => {
+  const toCompletedOrder = (
+    order: RestaurantOrder,
+    method: CompletedOrder['paymentMethod'],
+    given: number,
+    completedAt: string,
+    receiptNo: string
+  ): CompletedOrder => {
+    const { subtotal, taxAmount, serviceFeeAmount, deliveryCharge, total, totalLbp } = computeTotals(order);
+    return {
+      orderType: order.orderType,
+      tableNumber: order.tableNumber,
+      seq: order.seq,
+      guestCount: order.guestCount,
+      customerName: order.customerName,
+      customerPhone: order.customerPhone,
+      deliveryAddress: order.deliveryAddress,
+      deliveryCharge,
+      startTime: order.startTime,
+      items: [...order.items],
+      paymentMethod: method,
+      amountGiven: given,
+      grandTotal: total,
+      subtotal,
+      taxAmount,
+      serviceFeeAmount,
+      serviceFeeRate: order.serviceFeeRate ?? DEFAULT_SERVICE_FEE_RATE,
+      serviceFeeEnabled: order.serviceFeeEnabled,
+      change: method === 'cash' ? Math.max(0, given - total) : 0,
+      grandTotalLbp: totalLbp,
+      completedAt,
+      receiptNo,
+      notes: order.notes?.trim() || undefined,
+    };
+  };
+
+  /** Closes a paid order and shows its receipt. */
+  const finishOrder = (orderKey: string, completed: CompletedOrder) => {
+    setCompletedOrder(completed);
+    setBillPrintOrder(null);
+    setOrders(prev => { const n = { ...prev }; delete n[orderKey]; return n; });
+    setSelectedKey(null);
+    setMenuSearchQuery('');
+    setShowCheckoutModal(false);
+    setShowReceipt(true);
+  };
+
+  const confirmCheckout = async (split = false) => {
     if (!selectedKey) return;
     const order = getOrderByKey(selectedKey);
     if (!order) return;
     setCheckoutError(null);
     setIsSubmittingCheckout(true);
 
-    const { subtotal, taxAmount, serviceFeeAmount, deliveryCharge, total, drawerTotal, totalLbp } = computeTotals(order);
+    const { subtotal, serviceFeeAmount, deliveryCharge, total, drawerTotal, totalLbp } = computeTotals(order);
     const given = paymentMethod === 'cash' ? (totalTenderedUSD || total) : total;
 
     try {
@@ -861,7 +954,7 @@ export default function RestaurantPOS() {
       const checkoutAt = new Date().toISOString();
       const orderNotes = order.notes?.trim();
       const isDineIn = order.orderType === 'dine_in';
-      const sale = await saleService.createSale({
+      const saleData = {
         items: saleItems,
         customer_id: order.customerId || undefined,
         delivery_charge: deliveryCharge > 0 ? deliveryCharge : undefined,
@@ -889,79 +982,39 @@ export default function RestaurantPOS() {
           subtotal_before_service: subtotal,
           notes: orderNotes || undefined,
         },
-      });
-
-      const completed: CompletedOrder = {
-        orderType: order.orderType,
-        tableNumber: order.tableNumber,
-        seq: order.seq,
-        guestCount: order.guestCount,
-        customerName: order.customerName,
-        customerPhone: order.customerPhone,
-        deliveryAddress: order.deliveryAddress,
-        deliveryCharge,
-        startTime: order.startTime,
-        items: [...order.items],
-        paymentMethod,
-        amountGiven: given,
-        grandTotal: total,
-        subtotal,
-        taxAmount,
-        serviceFeeAmount,
-        serviceFeeRate: order.serviceFeeRate ?? DEFAULT_SERVICE_FEE_RATE,
-        serviceFeeEnabled: order.serviceFeeEnabled,
-        change: paymentMethod === 'cash' ? Math.max(0, given - total) : 0,
-        grandTotalLbp: totalLbp,
-        completedAt: sale.created_at || checkoutAt,
-        receiptNo: sale.receipt_no,
-        notes: orderNotes || undefined,
       };
 
-      setCompletedOrder(completed);
-      setBillPrintOrder(null);
-      setOrders(prev => { const n = { ...prev }; delete n[selectedKey]; return n; });
-      setSelectedKey(null);
-      setMenuSearchQuery('');
-      setShowCheckoutModal(false);
-      setShowReceipt(true);
+      if (eftposOn && paymentMethod === 'card') {
+        const cardSale = { ...saleData, payments: undefined };
+        const saleUid = order.saleUid ?? newId();
+        // Kept with the order, so a restart can find the payment again
+        setOrders(prev => ({ ...prev, [selectedKey]: { ...prev[selectedKey], saleUid } }));
+        if (split) {
+          setShowCheckoutModal(false);
+          setCardPayment({ orderKey: selectedKey, saleUid, start: { sale: cardSale, totalCents: toCents(drawerTotal) } });
+          return;
+        }
+        try {
+          const payment = await eftposService.startPurchase(saleUid, toCents(drawerTotal), toCents(drawerTotal), cardSale);
+          setShowCheckoutModal(false);
+          setCardPayment({ orderKey: selectedKey, saleUid, paymentId: payment.eftpos_txn_id });
+        } catch (error) {
+          setCheckoutError(errorMessage(error, 'The card payment could not be started'));
+          // The answer may have been lost after the payment began
+          await resumeCardPayment(selectedKey, saleUid);
+        }
+        return;
+      }
+
+      const sale = await saleService.createSale(saleData, order.saleUid);
+
+      finishOrder(selectedKey, toCompletedOrder(order, paymentMethod, given, sale.created_at || checkoutAt, sale.receipt_no));
     } catch (error: any) {
       if (error instanceof OfflineError) {
         // Sale was safely queued for offline sync (not a failure) — close out
         // this order the same way a normal completion does, just without
         // server-assigned receipt fields, which don't exist until it syncs.
-        const completed: CompletedOrder = {
-          orderType: order.orderType,
-          tableNumber: order.tableNumber,
-          seq: order.seq,
-          guestCount: order.guestCount,
-          customerName: order.customerName,
-          customerPhone: order.customerPhone,
-          deliveryAddress: order.deliveryAddress,
-          deliveryCharge,
-          startTime: order.startTime,
-          items: [...order.items],
-          paymentMethod,
-          amountGiven: given,
-          grandTotal: total,
-          subtotal,
-          taxAmount,
-          serviceFeeAmount,
-          serviceFeeRate: order.serviceFeeRate ?? DEFAULT_SERVICE_FEE_RATE,
-          serviceFeeEnabled: order.serviceFeeEnabled,
-          change: paymentMethod === 'cash' ? Math.max(0, given - total) : 0,
-          grandTotalLbp: totalLbp,
-          completedAt: new Date().toISOString(),
-          receiptNo: 'Pending sync',
-          notes: order.notes?.trim() || undefined,
-        };
-
-        setCompletedOrder(completed);
-        setBillPrintOrder(null);
-        setOrders(prev => { const n = { ...prev }; delete n[selectedKey]; return n; });
-        setSelectedKey(null);
-        setMenuSearchQuery('');
-        setShowCheckoutModal(false);
-        setShowReceipt(true);
+        finishOrder(selectedKey, toCompletedOrder(order, paymentMethod, given, new Date().toISOString(), 'Pending sync'));
         return;
       }
 
@@ -1940,6 +1993,16 @@ export default function RestaurantPOS() {
                   </div>
                 </div>
 
+                {eftposOn && paymentMethod === 'card' && (
+                  <button
+                    onClick={() => confirmCheckout(true)}
+                    disabled={isSubmittingCheckout}
+                    className="w-full py-2 border-2 border-secondary-500 text-secondary-600 font-semibold text-sm rounded-lg hover:bg-secondary-50 disabled:opacity-40"
+                  >
+                    Split payment
+                  </button>
+                )}
+
                 {/* Cash Received — hidden for non-cash methods */}
                 {paymentMethod === 'cash' && (
                   <div className="space-y-2">
@@ -2057,7 +2120,7 @@ export default function RestaurantPOS() {
                   {t('restaurant_pos.cancel')}
                 </button>
                 <button
-                  onClick={confirmCheckout}
+                  onClick={() => confirmCheckout()}
                   disabled={
                     isSubmittingCheckout ||
                     (paymentMethod === 'cash' && totalTenderedUSD < selectedTotals.total)
@@ -2070,6 +2133,18 @@ export default function RestaurantPOS() {
               </div>
             </div>
           </div>
+        )}
+
+        {cardPayment && (
+          <CardCheckout
+            saleUid={cardPayment.saleUid}
+            paymentId={cardPayment.paymentId}
+            start={cardPayment.start}
+            cartTotalCents={orders[cardPayment.orderKey] && toCents(computeTotals(orders[cardPayment.orderKey]).drawerTotal)}
+            restMethods={enabledPaymentMethods.includes('cash') ? ['cash'] : []}
+            onSaved={handleCardSaleSaved}
+            onClose={() => setCardPayment(null)}
+          />
         )}
 
         {/* Cancel Order confirmation */}
@@ -2264,7 +2339,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
         <ModernReceiptLineTable rows={lineRows} />
         <ModernReceiptTotals rows={totalRows} itemCount={lineRows.length} />
         <ModernReceiptPayments
-          payments={[{ method: order.paymentMethod, amount: order.amountGiven }]}
+          payments={order.payments ?? [{ method: order.paymentMethod, amount: order.amountGiven }]}
           grandTotal={order.grandTotal}
           formatCurrency={formatCurrency}
         />
@@ -2281,7 +2356,7 @@ function RestaurantReceipt({ order, settings, formatCurrency }: RestaurantReceip
       <MinimalReceiptLineTable rows={lineRows} />
       <MinimalReceiptTotals rows={totalRows} />
       <MinimalReceiptPayments
-        payments={[{ method: order.paymentMethod, amount: order.amountGiven }]}
+        payments={order.payments ?? [{ method: order.paymentMethod, amount: order.amountGiven }]}
         grandTotal={order.grandTotal}
         formatCurrency={formatCurrency}
       />

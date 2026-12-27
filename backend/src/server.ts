@@ -26,6 +26,8 @@ import expensesRoutes from './routes/expenses';
 import disposeRoutes from './routes/dispose';
 import scalesRoutes from './routes/scales';
 import terminalSelfRoutes from './routes/terminalSelf';
+import eftposRoutes from './routes/eftpos';
+import { startEftposRecovery } from './services/linkly/eftposService';
 import { startTerminalHeartbeat } from './services/terminalHeartbeat';
 import { startMobileLoginRelay } from './services/mobileLoginRelay';
 import { startDashboardSnapshotService } from './services/dashboardSnapshotService';
@@ -214,6 +216,7 @@ app.use('/api/expenses', expensesRoutes);
 app.use('/api/dispose', disposeRoutes);
 app.use('/api/scales', scalesRoutes);
 app.use('/api/terminal-self', terminalSelfRoutes);
+app.use('/api/eftpos', eftposRoutes);
 
 // 404 handler (must be before error handler)
 app.use((req: Request, res: Response) => {
@@ -264,6 +267,9 @@ async function startServer(): Promise<void> {
 
     // Auto-fix missing stock balances for legacy/bugged received POs
     await fixStockBalancesOnStartup();
+
+    // Settle a card payment that was in progress when the POS last stopped (no-op if none)
+    void startEftposRecovery();
 
     // Report liveness for this machine's paired terminal, if any (no-op if unpaired)
     startTerminalHeartbeat();

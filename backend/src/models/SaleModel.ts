@@ -399,9 +399,13 @@ export class SaleModel extends BaseModel {
   // Create sale with REPEATABLE READ isolation and row-level locking
   // REPEATABLE READ is more performant than SERIALIZABLE while still preventing race conditions
   // with proper row-level locking (FOR UPDATE)
+  //
+  // options.dryRun checks everything and then undoes it, to test a sale before charging a card.
+  // options.eftposTxnIds saves the sale of approved card payments and links them to it.
   static async create(
     cashierId: string,
-    data: CreateSaleData
+    data: CreateSaleData,
+    options: { dryRun?: boolean; eftposTxnIds?: string[] } = {}
   ): Promise<SaleWithDetails> {
     return await withRetry(
       async () => {
@@ -468,7 +472,8 @@ export class SaleModel extends BaseModel {
 
           // Get store settings to check allow_negative and tax mode
           const storeSettings = await StoreSettingsModel.findByStoreId(store.store_id);
-          const allowNegative = storeSettings?.allow_negative ?? false;
+          // The customer has already paid by card, so stock can no longer refuse the sale
+          const allowNegative = (storeSettings?.allow_negative ?? false) || !!options.eftposTxnIds;
           const taxInclusive = !!(storeSettings?.tax_inclusive ?? false);
           const defaultTaxRate = roundMoney(Number(storeSettings?.tax_rate ?? 0));
           const taxMode: SaleTaxMode = taxInclusive ? 'inclusive' : 'exclusive';
@@ -799,7 +804,16 @@ export class SaleModel extends BaseModel {
             });
           }
 
-          await client.query('COMMIT');
+          if (options.eftposTxnIds) {
+            const linked = await client.query(
+              `UPDATE eftpos_transactions SET sale_id = $1, sale_error = NULL
+               WHERE eftpos_txn_id = ANY($2) AND status = 'approved' AND sale_id IS NULL`,
+              [sale.sale_id, options.eftposTxnIds]
+            );
+            if (linked.rowCount !== options.eftposTxnIds.length) throw new CustomError('This card payment already has a sale', 409);
+          }
+
+          await client.query(options.dryRun ? 'ROLLBACK' : 'COMMIT');
 
           return {
             ...sale,

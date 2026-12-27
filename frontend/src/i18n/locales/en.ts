@@ -40,6 +40,10 @@ export const en = {
         this_terminal: {
           title: "This Terminal",
           description: "Pair this physical machine to a terminal record, and pick the receipt printer this machine uses."
+        },
+        linkly: {
+          title: "Linkly Card Payments",
+          description: "Turn card terminal payments on or off for this till, and test the connection."
         }
       },
       reactivate: {

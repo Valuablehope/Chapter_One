@@ -46,6 +46,7 @@ import { useLicenseStore } from '../store/licenseStore';
 import { authService } from '../services/authService';
 import TrialBanner from './TrialBanner';
 import LicenseBanner from './LicenseBanner';
+import EftposNotice from './eftpos/EftposNotice';
 import PageErrorBoundary from './PageErrorBoundary';
 import { useTokenRefresh } from '../hooks/useTokenRefresh';
 import { useOfflineSync } from '../hooks/useOfflineSync';
@@ -440,6 +441,7 @@ export default function Layout({ children }: LayoutProps) {
 
         <LicenseBanner />
         <TrialBanner />
+        <EftposNotice />
 
         {/* Low disk space warning — surfaced early, before it can block a checkout */}
         {lowDiskSpace && (

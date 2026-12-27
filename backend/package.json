@@ -9,7 +9,9 @@
     "start": "node dist/server.js",
     "type-check": "tsc --noEmit",
     "create-user": "tsx src/scripts/createTestUser.ts",
-    "migrate": "tsx src/scripts/migrate.ts"
+    "migrate": "tsx src/scripts/migrate.ts",
+    "test": "tsx --test --test-force-exit test/linkly/protocol.test.ts test/linkly/client.test.ts test/linkly/payments.test.ts",
+    "linkly:simulator": "tsx test/linkly/run-simulator.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

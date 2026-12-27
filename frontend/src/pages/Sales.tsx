@@ -5,11 +5,12 @@ import { useDebouncedCallback } from 'use-debounce';
 import { productService, Product } from '../services/productService';
 import { productTypeService, ProductType } from '../services/productTypeService';
 import { customerService, Customer } from '../services/customerService';
-import { saleService, CartItem, PaymentMethod, OfflineError } from '../services/saleService';
+import { saleService, CartItem, PaymentMethod, OfflineError, Sale } from '../services/saleService';
 import { storeService, StoreSettings } from '../services/storeService';
 import { getStoreDisplayName, showCustomerDisplay } from '../services/customerDisplayService';
 import { API_BASE_URL } from '../services/api';
 import { stockService, StockBalance } from '../services/stockService';
+import { CardSaleData, eftposService, errorMessage, fromCents, PAYMENT_CLOSED, RestMethod, SaleCardPayment, toCents, useEftposEnabled } from '../services/eftposService';
 import { logger } from '../utils/logger';
 import { gradients } from '../styles/tokens';
 import { useTranslation } from '../i18n/I18nContext';
@@ -17,6 +18,8 @@ import { useSaleSessions } from '../hooks/useSaleSessions';
 import { useAuthStore } from '../store/authStore';
 import HeldSalesPanel from './Sales/HeldSalesPanel';
 import ReceiptHistoryPanel from '../components/ReceiptHistoryPanel';
+import CardCheckout from '../components/eftpos/CardCheckout';
+import RefundPicker from '../components/eftpos/RefundPicker';
 
 import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
@@ -156,6 +159,14 @@ export default function Sales() {
   const [processingStage, setProcessingStage] = useState('');
   const processingAbortController = useRef<AbortController | null>(null);
   const [completedSale, setCompletedSale] = useState<any>(null);
+  // Card payments through Linkly. When this is off, the checkout is unchanged.
+  const eftposOn = useEftposEnabled();
+  const [cardCheckout, setCardCheckout] = useState<{
+    saleUid: string;
+    paymentId?: string;
+    start?: { sale: CardSaleData; totalCents: number };
+  } | null>(null);
+  const [refundOriginal, setRefundOriginal] = useState<SaleCardPayment | null>(null);
   const [receiptCartItems, setReceiptCartItems] = useState<CartItem[]>([]);
   const [receiptCustomer, setReceiptCustomer] = useState<Customer | null>(null);
   const [storeSettings, setStoreSettings] = useState<StoreSettings | null>(null);
@@ -905,7 +916,70 @@ export default function Sales() {
     }
     setPaymentAmount(grandTotal > 0 ? grandTotal.toFixed(2) : '');
     setPaymentAmountLBP('');
+    setRefundOriginal(null);
     setShowPaymentModal(true);
+    void resumeCardPayment();
+  };
+
+  // The last part of a split payment can be paid without a card
+  const restMethods: RestMethod[] = user?.role === 'self_checkout' ? [] : [
+    ...(storeSettings?.pm_cash !== false ? ['cash' as const] : []),
+    ...(storeSettings?.pm_voucher !== false ? ['voucher' as const] : []),
+  ];
+
+  const canRefundToCard = user?.role === 'manager' || user?.role === 'admin';
+
+  /** Shows the card payment this cart already has, so it can't be paid a second time. */
+  const resumeCardPayment = async () => {
+    if (!eftposOn || !activeSale) return;
+    try {
+      if (!(await eftposService.getCart(activeSale.id)).latest) return;
+      setShowPaymentModal(false);
+      setCardCheckout({ saleUid: activeSale.id });
+    } catch (error) {
+      // The backend checks this again before it charges or saves anything
+      logger.warn('Could not check for an earlier card payment', { error });
+    }
+  };
+
+  // After a restart the paid cart is still on screen
+  useEffect(() => {
+    if (eftposOn && activeSale?.items.length) void resumeCardPayment();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eftposOn, activeSale?.id]);
+
+  // The sale may be finished from the notice bar while its items are still in the cart here
+  const activeSaleId = useRef<string | undefined>(undefined);
+  activeSaleId.current = activeSale?.id;
+  useEffect(() => {
+    if (!eftposOn) return;
+    const clearIfPaid = async () => {
+      const saleUid = activeSaleId.current;
+      if (!saleUid) return;
+      try {
+        if ((await eftposService.getCart(saleUid)).latest?.sale_id) setCardCheckout({ saleUid });
+      } catch { /* checked again when the cart is paid */ }
+    };
+    window.addEventListener(PAYMENT_CLOSED, clearIfPaid);
+    return () => window.removeEventListener(PAYMENT_CLOSED, clearIfPaid);
+  }, [eftposOn]);
+
+  const handleCardSaleSaved = (sale: Sale) => {
+    setCardCheckout(null);
+    setShowPaymentModal(false);
+    setCompletedSale(sale);
+    setReceiptCartItems(sale.items as unknown as CartItem[]);
+    setReceiptCustomer(selectedCustomer);
+    if (toCents(Number(sale.grand_total)) !== toCents(grandTotal)) {
+      toast.error(`The cart changed after the card was charged. Receipt ${sale.receipt_no} has what was paid for.`, { duration: 10_000 });
+    } else {
+      toast.success(Number(sale.grand_total) < 0 ? 'Card refund completed' : 'Card payment approved');
+    }
+    setCart([]);
+    setSelectedCustomer(null);
+    setDiscountRate('');
+    setDeliveryCharge('');
+    completeActiveSale();
   };
 
   // USD field changed — independent, do NOT touch LBP field
@@ -925,7 +999,7 @@ export default function Sales() {
   const totalTenderedUSD = usdPaid + lbpPaidInUSD;
 
   // Process payment with optimistic updates
-  const processPayment = async () => {
+  const processPayment = async (split = false) => {
     if (cart.length === 0) {
       toast.error('Cart is empty');
       return;
@@ -962,7 +1036,12 @@ export default function Sales() {
 
     const totalTendered = totalTenderedUSD;
     // Refund method: grandTotal is negative (money back to customer) — no tender needed
-    if (paymentMethod !== 'other') {
+    const viaTerminal = eftposOn && paymentMethod === 'card';
+    if (viaTerminal && grandTotal < 0 && !refundOriginal) {
+      toast.error('Find the original receipt first');
+      return;
+    }
+    if (paymentMethod !== 'other' && !viaTerminal) {
       if (totalTendered <= 0 || totalTendered < grandTotal) {
         const shortfallUSD = (grandTotal - totalTendered).toFixed(2);
         const shortfallLBP = lbpRate > 0 ? ` (${Math.ceil((grandTotal - totalTendered) * lbpRate).toLocaleString()} LBP)` : '';
@@ -1022,11 +1101,35 @@ export default function Sales() {
         ],
       };
 
+      if (viaTerminal) {
+        if (!activeSale) throw new Error('This sale is not ready yet. Try again.');
+        const cardSale = { ...saleData, payments: undefined };
+        const cents = toCents(Math.abs(grandTotal));
+        if (split) {
+          setShowPaymentModal(false);
+          setCardCheckout({ saleUid: activeSale.id, start: { sale: cardSale, totalCents: cents } });
+          return;
+        }
+        try {
+          const payment = grandTotal < 0
+            ? await eftposService.startRefund(refundOriginal!.eftpos_txn_id, activeSale.id, Math.min(cents, refundOriginal!.refundable_cents), cents, cardSale)
+            : await eftposService.startPurchase(activeSale.id, cents, cents, cardSale);
+          setShowPaymentModal(false);
+          setCardCheckout({ saleUid: activeSale.id, paymentId: payment.eftpos_txn_id });
+        } catch (error) {
+          toast.error(errorMessage(error, 'The card payment could not be started'));
+          // The answer may have been lost after the payment began
+          await resumeCardPayment();
+        }
+        return;
+      }
+
       setProcessingProgress(30);
       setProcessingStage('Processing payment...');
 
-      // Create sale with progress updates
-      const sale = await saleService.createSale(saleData);
+      // Create sale with progress updates. On a Linkly till the sale keeps the
+      // cart's ID, so the backend can tell when a card already paid for it.
+      const sale = await saleService.createSale(saleData, eftposOn ? activeSale?.id : undefined);
 
       setProcessingProgress(80);
       setProcessingStage('Finalizing...');
@@ -1081,6 +1184,7 @@ export default function Sales() {
         // Clear cart and customer for offline sales (already queued)
         setCart([]);
         setSelectedCustomer(null);
+        if (eftposOn) completeActiveSale(); // the next sale needs a new ID
         setShowPaymentModal(false);
       } else {
         toast.error(err.response?.data?.error?.message || err.message || 'Failed to process payment');
@@ -1199,13 +1303,13 @@ export default function Sales() {
   useEffect(() => {
     if (posSettingsStatus !== 'ready') return;
     const refocus = () => {
-      if (!completedSale && !showPaymentModal && !showCustomerModal && !quickAddProduct) {
+      if (!completedSale && !showPaymentModal && !cardCheckout && !showCustomerModal && !quickAddProduct) {
         barcodeInputRef.current?.focus();
       }
     };
     window.addEventListener('focus', refocus);
     return () => window.removeEventListener('focus', refocus);
-  }, [posSettingsStatus, completedSale, showPaymentModal, showCustomerModal, quickAddProduct]);
+  }, [posSettingsStatus, completedSale, showPaymentModal, cardCheckout, showCustomerModal, quickAddProduct]);
 
   // Keep a live reference to handleBarcodeScan so the global listener below
   // doesn't need to be torn down/rebuilt on every render.
@@ -1246,7 +1350,7 @@ export default function Sales() {
     };
 
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (posSettingsStatus !== 'ready' || completedSale || showPaymentModal || showCustomerModal || quickAddProduct) {
+      if (posSettingsStatus !== 'ready' || completedSale || showPaymentModal || cardCheckout || showCustomerModal || quickAddProduct) {
         return;
       }
       const barcodeEl = barcodeInputRef.current;
@@ -1296,7 +1400,7 @@ export default function Sales() {
 
     window.addEventListener('keydown', handleGlobalKeyDown, true);
     return () => window.removeEventListener('keydown', handleGlobalKeyDown, true);
-  }, [posSettingsStatus, completedSale, showPaymentModal, showCustomerModal, quickAddProduct]);
+  }, [posSettingsStatus, completedSale, showPaymentModal, cardCheckout, showCustomerModal, quickAddProduct]);
 
   // Search is now debounced via useDebouncedCallback
 
@@ -2292,13 +2396,16 @@ export default function Sales() {
               {processing ? 'Cancel Processing' : 'Cancel'}
             </Button>
             <Button
-              onClick={processPayment}
+              onClick={() => processPayment()}
               disabled={processing}
               variant={paymentMethod === 'other' ? 'danger' : 'primary'}
               isLoading={processing}
               leftIcon={getPaymentIcon(paymentMethod)}
             >
-              {processing ? 'Processing...' : paymentMethod === 'other' ? 'Process Refund' : 'Complete Sale'}
+              {processing ? 'Processing...'
+                : eftposOn && paymentMethod === 'card' ? (grandTotal >= 0 ? 'Pay by card'
+                    : refundOriginal ? `Refund ${fromCents(Math.min(toCents(-grandTotal), refundOriginal.refundable_cents))} to card` : 'Refund to card')
+                : paymentMethod === 'other' ? 'Process Refund' : 'Complete Sale'}
             </Button>
           </div>
         }
@@ -2312,6 +2419,7 @@ export default function Sales() {
               {(['cash', 'card', 'voucher', 'other'] as PaymentMethod[])
                 .filter(method => {
                   if (user?.role === 'self_checkout') return method === 'card';
+                  if (grandTotal < 0 && method === 'card' && eftposOn && canRefundToCard) return storeSettings?.pm_card !== false;
                   if (grandTotal < 0 && method !== 'other') return false;
                   if (grandTotal >= 0 && method === 'other') return false;
                   if (method === 'cash'    && storeSettings?.pm_cash    === false) return false;
@@ -2352,7 +2460,17 @@ export default function Sales() {
             </div>
           </div>
           {/* ── Cash Received — hidden for Refund ── */}
-          {paymentMethod !== 'other' && <div className="space-y-3">
+          {eftposOn && paymentMethod === 'card' && (grandTotal < 0 ? (
+            <RefundPicker amountCents={toCents(-grandTotal)} selected={refundOriginal} onSelect={setRefundOriginal} />
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm text-gray-600">The customer pays on the card terminal.</p>
+              {user?.role !== 'self_checkout' && (
+                <Button size="sm" variant="outline" disabled={processing} onClick={() => processPayment(true)}>Split payment</Button>
+              )}
+            </div>
+          ))}
+          {paymentMethod !== 'other' && !(eftposOn && paymentMethod === 'card') && <div className="space-y-3">
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Cash Received</p>
 
             {/* Two-column layout for currency fields */}
@@ -2447,7 +2565,7 @@ export default function Sales() {
             </div>
 
             {/* Change Due — uses combined totalTenderedUSD */}
-            {totalTenderedUSD > grandTotal && (() => {
+            {!(eftposOn && paymentMethod === 'card') && totalTenderedUSD > grandTotal && (() => {
               const changeDueUSD = totalTenderedUSD - grandTotal;
               const changeDueLBP = lbpRate > 0 ? Math.round(changeDueUSD * lbpRate) : null;
               return (
@@ -2470,7 +2588,7 @@ export default function Sales() {
             })()}
 
             {/* Shortfall indicator — shows how much more is needed */}
-            {totalTenderedUSD > 0 && totalTenderedUSD < grandTotal && (() => {
+            {!(eftposOn && paymentMethod === 'card') && totalTenderedUSD > 0 && totalTenderedUSD < grandTotal && (() => {
               const shortfallUSD = grandTotal - totalTenderedUSD;
               return (
                 <div className="mt-2.5 pt-2.5 border-t border-white/20">
@@ -2510,6 +2628,16 @@ export default function Sales() {
           )}
         </div>
       </Modal>
+
+      {cardCheckout && (
+        <CardCheckout
+          {...cardCheckout}
+          cartTotalCents={toCents(Math.abs(grandTotal))}
+          restMethods={restMethods}
+          onSaved={handleCardSaleSaved}
+          onClose={() => setCardCheckout(null)}
+        />
+      )}
 
       {/* Receipt Modal — hidden when auto_print is on (receipt is sent directly to printer) */}
       {completedSale && !storeSettings?.auto_print && (

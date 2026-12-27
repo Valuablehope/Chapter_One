@@ -32,6 +32,7 @@ import toast from 'react-hot-toast';
 import { productService, Product } from '../services/productService';
 import { storeService, StoreSettings } from '../services/storeService';
 import { useAuthStore } from '../store/authStore';
+import SaleCardPayments from '../components/eftpos/SaleCardPayments';
 import { useTranslation } from '../i18n/I18nContext';
 
 export default function SalesManagement() {
@@ -981,6 +982,7 @@ export default function SalesManagement() {
                       </div>
                     ))}
                   </div>
+                  <SaleCardPayments saleId={selectedSale.sale_id} />
                 </div>
               )}
             </div>
