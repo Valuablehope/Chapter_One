@@ -21,6 +21,7 @@ import Button from '../components/ui/Button';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import PageBanner from '../components/ui/PageBanner';
+import { localToday } from '../utils/timezone';
 
 function fmtMoney(n: number) {
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
@@ -33,10 +34,6 @@ function fmtQty(n: number) {
 function fmtDate(iso?: string) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString();
-}
-
-function todayISO() {
-  return new Date().toISOString().slice(0, 10);
 }
 
 interface CartLine {
@@ -74,7 +71,7 @@ export default function Dispose() {
   const abortRef = useRef<AbortController | null>(null);
 
   // ── history tab ────────────────────────────────────────────────────────────
-  const [date, setDate] = useState(todayISO());
+  const [date, setDate] = useState(localToday());
   const [showAllDates, setShowAllDates] = useState(false);
   const [disposals, setDisposals] = useState<Disposal[]>([]);
   const [historyPage, setHistoryPage] = useState(1);

@@ -3,6 +3,7 @@ import { BaseModel } from './BaseModel';
 import { pool } from '../config/database';
 import { withRetry } from '../utils/retry';
 import { logger } from '../utils/logger';
+import { getShopTimeZone } from '../utils/shopTimeZone';
 
 export interface DisposeReason {
   reason_id: number;
@@ -251,8 +252,8 @@ export class DisposeModel extends BaseModel {
     const params: any[] = [storeId];
     let filter = '';
     if (date) {
-      params.push(date);
-      filter = `AND (d.disposed_at AT TIME ZONE 'UTC')::date = $${params.length}`;
+      params.push(await getShopTimeZone(pool, storeId), date);
+      filter = `AND (d.disposed_at AT TIME ZONE $2)::date = $3`;
     }
 
     const countResult = await this.query<{ count: string }>(

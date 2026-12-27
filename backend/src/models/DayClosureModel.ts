@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { pool } from '../config/database';
 import { logger } from '../utils/logger';
+import { getShopTimeZone } from '../utils/shopTimeZone';
 import { SaleModel } from './SaleModel';
 import { ExpensesModel } from './ExpensesModel';
 
@@ -305,7 +306,7 @@ export class DayClosureModel {
         )
         VALUES (
           $1,
-          (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date,
+          (CURRENT_TIMESTAMP AT TIME ZONE $19)::date,
           $2,
           $3,
           $4,
@@ -345,6 +346,7 @@ export class DayClosureModel {
           roundMoney(cashLeftInDrawer),
           cashLeftInDrawerBreakdown ? JSON.stringify(cashLeftInDrawerBreakdown) : null,
           cash_to_bank,
+          await getShopTimeZone(client, storeId),
         ]
       );
 

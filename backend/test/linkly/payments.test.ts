@@ -517,6 +517,36 @@ test('reports and day closure add up with split payments and card refunds', { sk
   await db.query('DELETE FROM day_closures WHERE store_id = $1', [storeId]);
 });
 
+test('day closures and disposals use the day at the shop, not the UTC day', { skip }, async () => {
+  const { DayClosureModel } = await import('../../src/models/DayClosureModel');
+  const { DisposeModel } = await import('../../src/models/DisposeModel');
+  const storeId = (await db.query('SELECT store_id FROM stores')).rows[0].store_id;
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // 14 hours ahead and 12 behind: at any moment, at least one is on another day than UTC.
+  for (const [saved, zone] of [['Pacific/Kiritimati', 'Pacific/Kiritimati'], ['Etc/GMT+12', 'Etc/GMT+12'],
+    ['Pacific&#x2F;Kiritimati', 'Pacific/Kiritimati'], [null, here], ['Not/AZone', here]]) {
+    await db.query('UPDATE stores SET timezone = $1', [saved]);
+    await payPart(randomUUID(), 1000, true);
+    const today = () => new Date().toLocaleDateString('en-CA', { timeZone: zone! });
+    const before = today();
+    const { id } = await DayClosureModel.close(storeId, operator.userId, 0, null);
+    const { day } = (await db.query('SELECT closure_date::text AS day FROM day_closures WHERE id = $1', [id])).rows[0];
+    assert.ok([before, today()].includes(day), `${saved}: ${day}`);
+    await db.query('UPDATE sales SET day_closure_id = NULL');
+    await db.query('DELETE FROM day_closures');
+  }
+
+  // 7:30 in the morning of the 28th in Sydney is still the 27th in UTC.
+  await db.query(`UPDATE stores SET timezone = 'Australia/Sydney'`);
+  await db.query(`INSERT INTO stock_disposals (store_id, disposed_at) VALUES ($1, '2026-12-27T20:30:00Z')`, [storeId]);
+  assert.equal((await DisposeModel.listDisposals(storeId, 1, 20, '2026-12-28')).total, 1);
+  assert.equal((await DisposeModel.listDisposals(storeId, 1, 20, '2026-12-28')).data.length, 1);
+  assert.equal((await DisposeModel.listDisposals(storeId, 1, 20, '2026-12-27')).total, 0);
+  assert.equal((await DisposeModel.listDisposals(storeId)).total, 1);
+  await db.query('DELETE FROM stock_disposals');
+  await db.query('UPDATE stores SET timezone = NULL');
+});
+
 test('restaurant: items and their service fee go back to the card', { skip }, async () => {
   const context = { order_type: 'dine_in' as const, table_number: 2, guest_count: 2, seated_at: new Date().toISOString(), checkout_at: new Date().toISOString(),
     service_fee_enabled: true, service_fee_rate: 10, service_fee_amount: 0, subtotal_before_service: 0 };
